@@ -1,10 +1,13 @@
 package com.travelmate.ui.screens.saved
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.travelmate.R
 import com.travelmate.core.ErrorMessages
+import com.travelmate.core.UiText
 import com.travelmate.data.repository.CatalogRepository
 import com.travelmate.data.repository.FavoriteRepository
 import com.travelmate.data.repository.TripRepository
@@ -25,7 +28,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-enum class SavedTab(val label: String) { TRIPS("Trips"), DESTINATIONS("Destinations") }
+enum class SavedTab(@StringRes val labelRes: Int) { TRIPS(R.string.saved_tab_trips), DESTINATIONS(R.string.saved_tab_destinations) }
 
 /** A saved place with the name of its destination, for the "Restaurant · AlUla" line. */
 data class SavedPlace(val place: Place, val destinationName: String)
@@ -34,11 +37,11 @@ data class SavedUiState(
     val tab: SavedTab = SavedTab.TRIPS,
     val trips: List<Trip> = emptyList(),
     val tripsLoading: Boolean = true,
-    val tripsError: String? = null,
+    val tripsError: UiText? = null,
     val destinations: List<Destination> = emptyList(),
     val places: List<SavedPlace> = emptyList(),
     val favoritesLoading: Boolean = true,
-    val favoritesError: String? = null,
+    val favoritesError: UiText? = null,
     /** Trip waiting for the delete confirmation, or null. */
     val tripToDelete: Trip? = null,
 )
@@ -53,7 +56,7 @@ sealed interface SavedEvent {
 }
 
 sealed interface SavedEffect {
-    data class ShowMessage(val text: String) : SavedEffect
+    data class ShowMessage(val text: UiText) : SavedEffect
 }
 
 /** Saved screen (instructor's change request): Saved Trips and Favorites merged into two tabs. */

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -35,12 +36,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.travelmate.R
 import com.travelmate.core.Formatters
+import com.travelmate.core.UiText
+import com.travelmate.core.asString
 import com.travelmate.domain.model.Destination
 import com.travelmate.domain.model.Trip
 import com.travelmate.ui.components.EmptyState
@@ -48,7 +54,9 @@ import com.travelmate.ui.components.GlassCard
 import com.travelmate.ui.components.RemoteImage
 import com.travelmate.ui.components.TMSegmented
 import com.travelmate.ui.components.TMTopBar
+import com.travelmate.ui.components.dotJoin
 import com.travelmate.ui.components.label
+import com.travelmate.ui.components.readableWidth
 import com.travelmate.ui.theme.AmbientBackground
 import com.travelmate.ui.theme.Spacing
 import com.travelmate.ui.theme.TMShapes
@@ -60,7 +68,7 @@ import com.travelmate.ui.theme.TravelMateTheme
  * as asked in the instructor's change request: Trips | Destinations (saved destinations and places).
  */
 @Composable
-fun SavedScreen(
+fun SavedRoute(
     contentPadding: PaddingValues,
     onOpenTrip: (String) -> Unit,
     onOpenDestination: (String) -> Unit,
@@ -69,16 +77,17 @@ fun SavedScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
 
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
-                is SavedEffect.ShowMessage -> snackbarHostState.showSnackbar(effect.text)
+                is SavedEffect.ShowMessage -> snackbarHostState.showSnackbar(effect.text.asString(context))
             }
         }
     }
 
-    SavedContent(
+    SavedScreen(
         state = state,
         contentPadding = contentPadding,
         onEvent = viewModel::onEvent,
@@ -87,27 +96,10 @@ fun SavedScreen(
         onExplore = onExplore,
         snackbarHostState = snackbarHostState,
     )
-
-    state.tripToDelete?.let { trip ->
-        AlertDialog(
-            onDismissRequest = { viewModel.onEvent(SavedEvent.DeleteTripDismissed) },
-            containerColor = TravelMateTheme.colors.surface,
-            title = { Text("Delete ${trip.name}?", style = MaterialTheme.typography.headlineSmall) },
-            text = { Text("The plan and its expenses will be removed from all your devices.") },
-            confirmButton = {
-                TextButton(onClick = { viewModel.onEvent(SavedEvent.DeleteTripConfirmed) }) {
-                    Text("Delete", color = TravelMateTheme.colors.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { viewModel.onEvent(SavedEvent.DeleteTripDismissed) }) { Text("Cancel") }
-            },
-        )
-    }
 }
 
 @Composable
-fun SavedContent(
+fun SavedScreen(
     state: SavedUiState,
     contentPadding: PaddingValues,
     onEvent: (SavedEvent) -> Unit,
@@ -122,10 +114,10 @@ fun SavedContent(
             contentWindowInsets = WindowInsets(0),
             snackbarHost = { SnackbarHost(snackbarHostState, Modifier.padding(contentPadding)) },
         ) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding)) {
-                TMTopBar(title = "Saved")
+            Column(Modifier.fillMaxSize().padding(padding).readableWidth()) {
+                TMTopBar(title = stringResource(R.string.saved_title))
                 TMSegmented(
-                    options = SavedTab.entries.map { it.label },
+                    options = SavedTab.entries.map { stringResource(it.labelRes) },
                     selectedIndex = state.tab.ordinal,
                     onSelect = { onEvent(SavedEvent.TabSelected(SavedTab.entries[it])) },
                     modifier = Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm),
@@ -145,6 +137,23 @@ fun SavedContent(
             }
         }
     }
+
+    state.tripToDelete?.let { trip ->
+        AlertDialog(
+            onDismissRequest = { onEvent(SavedEvent.DeleteTripDismissed) },
+            containerColor = TravelMateTheme.colors.surface,
+            title = { Text(stringResource(R.string.saved_delete_title, trip.name), style = MaterialTheme.typography.headlineSmall) },
+            text = { Text(stringResource(R.string.trip_delete_message)) },
+            confirmButton = {
+                TextButton(onClick = { onEvent(SavedEvent.DeleteTripConfirmed) }) {
+                    Text(stringResource(R.string.action_delete), color = TravelMateTheme.colors.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { onEvent(SavedEvent.DeleteTripDismissed) }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+    }
 }
 
 @Composable
@@ -158,14 +167,18 @@ private fun TripsTab(
     when {
         state.tripsLoading -> Loading()
         state.tripsError != null -> Centered {
-            EmptyState(icon = Icons.Rounded.CloudOff, title = "Could not load your trips", message = state.tripsError)
+            EmptyState(
+                icon = Icons.Rounded.CloudOff,
+                title = stringResource(R.string.saved_trips_error),
+                message = state.tripsError?.asString(),
+            )
         }
         state.trips.isEmpty() -> Centered {
             EmptyState(
                 icon = Icons.Rounded.Luggage,
-                title = "No trips yet",
-                message = "Pick a destination and create your first plan.",
-                actionLabel = "Explore destinations",
+                title = stringResource(R.string.saved_no_trips),
+                message = stringResource(R.string.saved_no_trips_message),
+                actionLabel = stringResource(R.string.action_explore_destinations),
                 onAction = onExplore,
             )
         }
@@ -192,20 +205,24 @@ private fun DestinationsTab(
     when {
         state.favoritesLoading -> Loading()
         state.favoritesError != null -> Centered {
-            EmptyState(icon = Icons.Rounded.CloudOff, title = "Could not load your saved items", message = state.favoritesError)
+            EmptyState(
+                icon = Icons.Rounded.CloudOff,
+                title = stringResource(R.string.saved_items_error),
+                message = state.favoritesError?.asString(),
+            )
         }
         state.destinations.isEmpty() && state.places.isEmpty() -> Centered {
             EmptyState(
                 icon = Icons.Rounded.FavoriteBorder,
-                title = "Nothing saved yet",
-                message = "Tap the heart on a destination or a place to keep it here.",
-                actionLabel = "Explore destinations",
+                title = stringResource(R.string.saved_nothing),
+                message = stringResource(R.string.saved_nothing_message),
+                actionLabel = stringResource(R.string.action_explore_destinations),
                 onAction = onExplore,
             )
         }
         else -> LazyColumn(contentPadding = listPadding, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
             if (state.destinations.isNotEmpty()) {
-                item(key = "destinations-title") { SectionTitle("Destinations") }
+                item(key = "destinations-title") { SectionTitle(stringResource(R.string.saved_section_destinations)) }
                 items(state.destinations, key = { "d-" + it.id }) { destination ->
                     SavedRow(
                         imageUrl = destination.heroImageUrl,
@@ -217,12 +234,12 @@ private fun DestinationsTab(
                 }
             }
             if (state.places.isNotEmpty()) {
-                item(key = "places-title") { SectionTitle("Places") }
+                item(key = "places-title") { SectionTitle(stringResource(R.string.saved_section_places)) }
                 items(state.places, key = { "p-" + it.place.id }) { saved ->
                     SavedRow(
                         imageUrl = saved.place.imageUrl,
                         title = saved.place.name,
-                        subtitle = "${saved.place.type.label} · ${saved.destinationName}",
+                        subtitle = dotJoin(saved.place.type.label, saved.destinationName),
                         onClick = { onOpenDestination(saved.place.destinationId) },
                         onRemove = { onEvent(SavedEvent.RemovePlace(saved.place.id, saved.place.destinationId)) },
                     )
@@ -242,18 +259,24 @@ private fun TripRow(trip: Trip, onClick: () -> Unit, onDelete: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(trip.name, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    "${Formatters.dateRange(trip.startDate, trip.endDate)} · ${trip.days} day${if (trip.days == 1) "" else "s"}",
+                    dotJoin(
+                        Formatters.dateRange(trip.startDate, trip.endDate),
+                        pluralStringResource(R.plurals.days_count, trip.days, trip.days),
+                    ),
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.textSecondary,
                 )
                 Text(
-                    "${Formatters.money(trip.totalCostSar)} · ${trip.placesCount} place${if (trip.placesCount == 1) "" else "s"}",
+                    dotJoin(
+                        Formatters.money(trip.totalCostSar),
+                        pluralStringResource(R.plurals.places_count, trip.placesCount, trip.placesCount),
+                    ),
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.textSecondary,
                 )
             }
             IconButton(onClick = onDelete) {
-                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete ${trip.name}", tint = colors.textSecondary)
+                Icon(Icons.Rounded.DeleteOutline, contentDescription = stringResource(R.string.cd_delete_item, trip.name), tint = colors.textSecondary)
             }
         }
     }
@@ -271,7 +294,7 @@ private fun SavedRow(imageUrl: String, title: String, subtitle: String, onClick:
                 Text(subtitle, style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
             }
             IconButton(onClick = onRemove) {
-                Icon(Icons.Rounded.Favorite, contentDescription = "Remove $title from saved", tint = colors.primary)
+                Icon(Icons.Rounded.Favorite, contentDescription = stringResource(R.string.cd_remove_saved, title), tint = colors.primary)
             }
         }
     }
@@ -292,13 +315,14 @@ private fun Centered(content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { content() }
 }
 
+@Composable
 private fun savedDestinationLine(destination: Destination): String =
-    "${destination.country} · ★ ${Formatters.rating(destination.rating)}"
+    dotJoin(destination.country, stringResource(R.string.rating_line, Formatters.rating(destination.rating)))
 
 @ThemePreviews
 @Composable
 private fun SavedTripsEmptyPreview() = TravelMateTheme {
-    SavedContent(
+    SavedScreen(
         state = SavedUiState(tripsLoading = false, favoritesLoading = false),
         contentPadding = PaddingValues(),
         onEvent = {},
@@ -312,7 +336,7 @@ private fun SavedTripsEmptyPreview() = TravelMateTheme {
 @ThemePreviews
 @Composable
 private fun SavedDestinationsEmptyPreview() = TravelMateTheme {
-    SavedContent(
+    SavedScreen(
         state = SavedUiState(tab = SavedTab.DESTINATIONS, tripsLoading = false, favoritesLoading = false),
         contentPadding = PaddingValues(),
         onEvent = {},
@@ -326,8 +350,8 @@ private fun SavedDestinationsEmptyPreview() = TravelMateTheme {
 @ThemePreviews
 @Composable
 private fun SavedErrorPreview() = TravelMateTheme {
-    SavedContent(
-        state = SavedUiState(tripsLoading = false, tripsError = "SAMPLE error"),
+    SavedScreen(
+        state = SavedUiState(tripsLoading = false, tripsError = UiText.Dynamic("SAMPLE error")),
         contentPadding = PaddingValues(),
         onEvent = {},
         onOpenTrip = {},
