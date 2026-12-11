@@ -19,10 +19,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.travelmate.R
+import com.travelmate.core.asString
+import com.travelmate.core.uiText
 import com.travelmate.ui.components.TMPrimaryButton
 import com.travelmate.ui.components.TMTextField
 import com.travelmate.ui.theme.Spacing
@@ -31,7 +35,7 @@ import com.travelmate.ui.theme.TravelMateTheme
 
 /** Route: login. Email and password sign-in with links to Sign Up and Forgot Password. */
 @Composable
-fun LoginScreen(
+fun LoginRoute(
     onSignedIn: () -> Unit,
     onSignUp: () -> Unit,
     onForgotPassword: () -> Unit,
@@ -48,24 +52,31 @@ fun LoginScreen(
             }
         }
     }
-    LaunchedEffect(state.message) {
-        state.message?.let {
+    val message = state.message?.asString()
+    LaunchedEffect(message) {
+        message?.let {
             snackbarHostState.showSnackbar(it)
             viewModel.onEvent(LoginEvent.MessageShown)
         }
     }
 
-    LoginContent(
+    LoginScreen(
         state = state,
         onEvent = viewModel::onEvent,
         snackbarHostState = snackbarHostState,
-        onSignUp = onSignUp,
-        onForgotPassword = onForgotPassword,
+        onSignUp = {
+            viewModel.onEvent(LoginEvent.ClearErrors)
+            onSignUp()
+        },
+        onForgotPassword = {
+            viewModel.onEvent(LoginEvent.ClearErrors)
+            onForgotPassword()
+        },
     )
 }
 
 @Composable
-fun LoginContent(
+fun LoginScreen(
     state: LoginUiState,
     onEvent: (LoginEvent) -> Unit,
     snackbarHostState: SnackbarHostState,
@@ -75,52 +86,58 @@ fun LoginContent(
     val colors = TravelMateTheme.colors
     val enabled = !state.loading
     AuthScaffold(snackbarHostState) {
-        AuthHeading(title = "Your journey starts here", subtitle = "Sign in and plan your trip with ease.")
+        AuthHeading(title = stringResource(R.string.login_title), subtitle = stringResource(R.string.login_subtitle))
         TMTextField(
             value = state.email,
             onValueChange = { onEvent(LoginEvent.EmailChanged(it)) },
-            label = "Email",
+            label = stringResource(R.string.label_email),
             leadingIcon = Icons.Rounded.Email,
-            error = state.errors[LoginField.EMAIL],
+            error = state.errors[LoginField.EMAIL]?.asString(),
             enabled = enabled,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
         )
         TMTextField(
             value = state.password,
             onValueChange = { onEvent(LoginEvent.PasswordChanged(it)) },
-            label = "Password",
+            label = stringResource(R.string.label_password),
             leadingIcon = Icons.Rounded.Lock,
             isPassword = true,
-            error = state.errors[LoginField.PASSWORD],
+            error = state.errors[LoginField.PASSWORD]?.asString(),
             enabled = enabled,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { onEvent(LoginEvent.Submit) }),
         )
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
             TextButton(onClick = onForgotPassword, enabled = enabled) {
-                Text("Forgot password?", color = colors.secondary)
+                Text(stringResource(R.string.login_forgot), color = colors.secondary)
             }
         }
         Spacer(Modifier.height(Spacing.xs))
-        TMPrimaryButton(text = "Log in", onClick = { onEvent(LoginEvent.Submit) }, loading = state.loading)
-        AuthSwitchLink(question = "Don't have an account?", action = "Sign up", onClick = onSignUp, enabled = enabled)
+        TMPrimaryButton(text = stringResource(R.string.login_button), onClick = { onEvent(LoginEvent.Submit) }, loading = state.loading)
+        AuthSwitchLink(
+            question = stringResource(R.string.login_no_account),
+            action = stringResource(R.string.login_sign_up),
+            onClick = onSignUp, enabled = enabled)
     }
 }
 
 @ThemePreviews
 @Composable
 private fun LoginEmptyPreview() = TravelMateTheme {
-    LoginContent(LoginUiState(), {}, remember { SnackbarHostState() }, {}, {})
+    LoginScreen(LoginUiState(), {}, remember { SnackbarHostState() }, {}, {})
 }
 
 @ThemePreviews
 @Composable
 private fun LoginErrorPreview() = TravelMateTheme {
-    LoginContent(
+    LoginScreen(
         state = LoginUiState(
             email = "sample@",
             submitted = true,
-            errors = mapOf(LoginField.EMAIL to "Enter a valid email", LoginField.PASSWORD to "At least 6 characters"),
+            errors = mapOf(
+                LoginField.EMAIL to uiText(R.string.error_email_invalid),
+                LoginField.PASSWORD to uiText(R.string.error_password_short, 6),
+            ),
         ),
         onEvent = {},
         snackbarHostState = remember { SnackbarHostState() },
@@ -132,7 +149,7 @@ private fun LoginErrorPreview() = TravelMateTheme {
 @ThemePreviews
 @Composable
 private fun LoginLoadingPreview() = TravelMateTheme {
-    LoginContent(
+    LoginScreen(
         state = LoginUiState(email = "sample@example.com", password = "secret1", loading = true),
         onEvent = {},
         snackbarHostState = remember { SnackbarHostState() },

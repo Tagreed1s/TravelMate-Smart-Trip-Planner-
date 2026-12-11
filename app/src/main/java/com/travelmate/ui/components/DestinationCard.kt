@@ -26,9 +26,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.travelmate.R
 import com.travelmate.core.Formatters
 import com.travelmate.domain.model.Destination
 import com.travelmate.ui.theme.Spacing
@@ -55,7 +57,7 @@ fun DestinationCard(
             .aspectRatio(4f / 3f)
             .clip(TMShapes.card)
             .border(1.dp, colors.outlineGlass, TMShapes.card)
-            .clickable(onClickLabel = "Open ${destination.name}", onClick = onClick),
+            .clickable(onClickLabel = stringResource(R.string.cd_open_destination, destination.name), onClick = onClick),
     ) {
         RemoteImage(url = destination.heroImageUrl, contentDescription = null, modifier = Modifier.fillMaxSize())
         ImageScrim(Modifier.fillMaxSize())
@@ -77,7 +79,7 @@ fun DestinationCard(
                 )
                 MetaRow(country = destination.country, rating = destination.rating)
             }
-            SmallPillButton(text = "Plan", onClick = onPlan)
+            SmallPillButton(text = stringResource(R.string.action_plan), onClick = onPlan)
         }
         FavoriteSlot(
             isFavorite = isFavorite,

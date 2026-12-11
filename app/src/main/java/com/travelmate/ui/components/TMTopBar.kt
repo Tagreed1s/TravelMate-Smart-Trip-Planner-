@@ -25,12 +25,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.travelmate.R
 import com.travelmate.ui.theme.PreviewSurface
 import com.travelmate.ui.theme.Spacing
 import com.travelmate.ui.theme.ThemePreviews
@@ -58,7 +60,7 @@ fun TMTopBar(
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         if (onBack != null) {
-            GlassIconButton(icon = Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", onClick = onBack)
+            GlassIconButton(icon = Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.action_back), onClick = onBack)
         }
         Column(Modifier.weight(1f)) {
             Text(
@@ -94,12 +96,13 @@ fun Avatar(
     onClick: (() -> Unit)? = null,
 ) {
     val colors = TravelMateTheme.colors
+    val profileDescription = stringResource(R.string.cd_profile)
     val clickModifier = if (onClick != null) {
         Modifier
             .size(48.dp)
             .clip(CircleShape)
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = "Profile" }
+            .semantics { contentDescription = profileDescription }
     } else {
         Modifier
     }

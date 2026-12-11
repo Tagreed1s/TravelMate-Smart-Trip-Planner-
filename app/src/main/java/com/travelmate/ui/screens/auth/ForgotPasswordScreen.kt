@@ -20,16 +20,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.travelmate.R
+import com.travelmate.core.asString
+import com.travelmate.core.uiText
 import com.travelmate.ui.components.EmptyState
 import com.travelmate.ui.components.GlassCard
 import com.travelmate.ui.components.TMPrimaryButton
 import com.travelmate.ui.components.TMTextField
 import com.travelmate.ui.components.TMTopBar
+import com.travelmate.ui.components.readableWidth
 import com.travelmate.ui.theme.AmbientBackground
 import com.travelmate.ui.theme.Spacing
 import com.travelmate.ui.theme.ThemePreviews
@@ -37,16 +42,16 @@ import com.travelmate.ui.theme.TravelMateTheme
 
 /** Route: forgot_password. Sends a Firebase password reset link to the email the user enters. */
 @Composable
-fun ForgotPasswordScreen(
+fun ForgotPasswordRoute(
     onBack: () -> Unit,
     viewModel: ForgotPasswordViewModel = viewModel(factory = ForgotPasswordViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    ForgotPasswordContent(state = state, onEvent = viewModel::onEvent, onBack = onBack)
+    ForgotPasswordScreen(state = state, onEvent = viewModel::onEvent, onBack = onBack)
 }
 
 @Composable
-fun ForgotPasswordContent(
+fun ForgotPasswordScreen(
     state: ForgotPasswordUiState,
     onEvent: (ForgotPasswordEvent) -> Unit,
     onBack: () -> Unit,
@@ -54,12 +59,13 @@ fun ForgotPasswordContent(
     val colors = TravelMateTheme.colors
     AmbientBackground {
         Column(Modifier.fillMaxSize()) {
-            TMTopBar(title = "Reset password", onBack = onBack)
+            TMTopBar(title = stringResource(R.string.forgot_title), onBack = onBack)
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
+                    .readableWidth()
                     .imePadding()
                     .navigationBarsPadding()
                     .padding(horizontal = Spacing.gutter, vertical = Spacing.lg),
@@ -69,20 +75,20 @@ fun ForgotPasswordContent(
                     GlassCard(Modifier.fillMaxWidth()) {
                         EmptyState(
                             icon = Icons.Rounded.Email,
-                            title = "Check your email",
-                            message = "If an account exists for ${state.email.trim()}, a reset link is on its way.",
+                            title = stringResource(R.string.forgot_sent_title),
+                            message = stringResource(R.string.forgot_sent_message, state.email.trim()),
                         )
                     }
-                    TMPrimaryButton(text = "Back to log in", onClick = onBack)
+                    TMPrimaryButton(text = stringResource(R.string.forgot_back_to_login), onClick = onBack)
                     TextButton(
                         onClick = { onEvent(ForgotPasswordEvent.UseAnotherEmail) },
                         modifier = Modifier.align(Alignment.CenterHorizontally),
                     ) {
-                        Text("Use another email", color = colors.secondary)
+                        Text(stringResource(R.string.forgot_other_email), color = colors.secondary)
                     }
                 } else {
                     Text(
-                        "Enter the email you signed up with. We will send you a link to choose a new password.",
+                        stringResource(R.string.forgot_intro),
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.textSecondary,
                         textAlign = TextAlign.Start,
@@ -90,15 +96,15 @@ fun ForgotPasswordContent(
                     TMTextField(
                         value = state.email,
                         onValueChange = { onEvent(ForgotPasswordEvent.EmailChanged(it)) },
-                        label = "Email",
+                        label = stringResource(R.string.label_email),
                         leadingIcon = Icons.Rounded.Email,
-                        error = state.error,
+                        error = state.error?.asString(),
                         enabled = !state.loading,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { onEvent(ForgotPasswordEvent.Submit) }),
                     )
                     TMPrimaryButton(
-                        text = "Send link",
+                        text = stringResource(R.string.forgot_send),
                         onClick = { onEvent(ForgotPasswordEvent.Submit) },
                         loading = state.loading,
                     )
@@ -111,17 +117,17 @@ fun ForgotPasswordContent(
 @ThemePreviews
 @Composable
 private fun ForgotPasswordEmptyPreview() = TravelMateTheme {
-    ForgotPasswordContent(ForgotPasswordUiState(), {}, {})
+    ForgotPasswordScreen(ForgotPasswordUiState(), {}, {})
 }
 
 @ThemePreviews
 @Composable
 private fun ForgotPasswordErrorPreview() = TravelMateTheme {
-    ForgotPasswordContent(ForgotPasswordUiState(email = "sample@", error = "Enter a valid email"), {}, {})
+    ForgotPasswordScreen(ForgotPasswordUiState(email = "sample@", error = uiText(R.string.error_email_invalid)), {}, {})
 }
 
 @ThemePreviews
 @Composable
 private fun ForgotPasswordSentPreview() = TravelMateTheme {
-    ForgotPasswordContent(ForgotPasswordUiState(email = "sample@example.com", sent = true), {}, {})
+    ForgotPasswordScreen(ForgotPasswordUiState(email = "sample@example.com", sent = true), {}, {})
 }

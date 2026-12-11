@@ -5,6 +5,8 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.travelmate.R
 
 /**
  * Heart button used by DestinationCard, the destination hero and the place sheet.
@@ -19,7 +21,7 @@ fun FavoriteSlot(
     if (isFavorite == null || onToggleFavorite == null) return
     GlassIconButton(
         icon = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-        contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
+        contentDescription = stringResource(if (isFavorite) R.string.cd_remove_favorite else R.string.cd_add_favorite),
         onClick = onToggleFavorite,
         modifier = modifier,
     )

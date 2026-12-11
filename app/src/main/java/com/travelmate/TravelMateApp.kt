@@ -5,13 +5,7 @@ import coil.ImageLoader
 import coil.ImageLoaderFactory
 import com.google.firebase.Firebase
 import com.google.firebase.database.database
-import com.travelmate.data.firebase.FirebasePaths
 import com.travelmate.di.AppContainer
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 
 class TravelMateApp : Application(), ImageLoaderFactory {
@@ -21,33 +15,11 @@ class TravelMateApp : Application(), ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
-        // Must run before any other database call: keeps the catalog and the user's trips
-        // readable offline after the first sync, and queues offline writes.
+        // Must run before any other Firebase database call: queues writes made offline and sends them later.
         Firebase.database.setPersistenceEnabled(true)
-        container = AppContainer()
-        keepCatalogSyncedWhileSignedIn()
-    }
-
-    /**
-     * The rules only let signed-in users read /catalog, and Firebase does not retry a listen that was
-     * refused. So the catalog is kept synced only while someone is signed in, and only after a first
-     * read succeeded (right after sign-in the connection may not be authenticated yet).
-     */
-    private fun keepCatalogSyncedWhileSignedIn() {
-        val catalog = Firebase.database.getReference(FirebasePaths.CATALOG)
-        container.appScope.launch {
-            container.authRepository.currentUser
-                .map { it != null }
-                .distinctUntilChanged()
-                .collectLatest { signedIn ->
-                    if (signedIn) {
-                        runCatching { container.catalogRepository.destinations().first() }
-                            .onSuccess { catalog.keepSynced(true) }
-                    } else {
-                        catalog.keepSynced(false)
-                    }
-                }
-        }
+        container = AppContainer(this)
+        // Copies the catalog and the signed-in user's data from Firebase into the Room database.
+        container.firebaseSync.start()
     }
 
     /**
