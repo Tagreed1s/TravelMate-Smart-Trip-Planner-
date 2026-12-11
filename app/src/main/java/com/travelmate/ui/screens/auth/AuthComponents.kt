@@ -39,8 +39,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.travelmate.R
 import com.travelmate.ui.components.ImageScrim
+import com.travelmate.ui.components.readableWidth
 import com.travelmate.ui.theme.AmbientBackground
 import com.travelmate.ui.theme.Spacing
 import com.travelmate.ui.theme.TravelMateTheme
@@ -71,7 +74,7 @@ fun AuthScaffold(
                 ) {
                     AuthHero(Modifier.fillMaxWidth().height(heroHeight))
                     Column(
-                        modifier = Modifier.padding(horizontal = Spacing.gutter),
+                        modifier = Modifier.readableWidth().padding(horizontal = Spacing.gutter),
                         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
                         content = content,
                     )
@@ -87,7 +90,7 @@ fun AuthScaffold(
 fun AuthHeading(title: String, subtitle: String, modifier: Modifier = Modifier) {
     val colors = TravelMateTheme.colors
     Column(modifier.padding(bottom = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        Text("TravelMate", style = MaterialTheme.typography.labelLarge, color = colors.primary)
+        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.labelLarge, color = colors.primary)
         Text(title, style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
         Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
     }

@@ -3,10 +3,10 @@ package com.travelmate.data.repository
 import com.google.android.gms.tasks.Task
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ServerValue
-import com.travelmate.data.dto.FavoriteDto
-import com.travelmate.data.dto.readOrNull
 import com.travelmate.data.firebase.FirebasePaths
-import com.travelmate.data.firebase.valueFlow
+import com.travelmate.data.local.TravelMateDatabase
+import com.travelmate.data.local.entity.FavoriteDestinationEntity
+import com.travelmate.data.local.entity.FavoritePlaceEntity
 import com.travelmate.domain.model.FavoriteRef
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -31,58 +31,78 @@ interface FavoriteRepository {
 }
 
 /**
- * Stored as /users/{uid}/favoriteDestinations/{destinationId} and /users/{uid}/favoritePlaces/{placeId},
- * each with { destinationId, addedAt }. These are the FavoriteDestination and FavoritePlace tables of the
- * Milestone 3-A design.
+ * Reads the FavoriteDestination and FavoritePlace tables in Room.
+ * A change is written to Firebase first (its local cache, so it is queued when offline), then to Room so the
+ * heart changes at once, and then the repository waits briefly for the server to confirm.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-class FirebaseFavoriteRepository(
-    private val database: FirebaseDatabase,
+class RoomFavoriteRepository(
+    private val db: TravelMateDatabase,
+    private val firebase: FirebaseDatabase,
     private val authRepository: AuthRepository,
 ) : FavoriteRepository {
 
     private val uidFlow = authRepository.currentUser.map { it?.uid }.distinctUntilChanged()
 
-    override fun favoriteDestinations(): Flow<List<FavoriteRef>> = listen(FirebasePaths::favoriteDestinations)
-
-    override fun favoritePlaces(): Flow<List<FavoriteRef>> = listen(FirebasePaths::favoritePlaces)
-
-    override suspend fun setDestinationFavorite(destinationId: String, favorite: Boolean): Result<Unit> =
-        write(FirebasePaths.favoriteDestinations(requireUid()) + "/" + destinationId, destinationId, favorite)
-
-    override suspend fun setPlaceFavorite(placeId: String, destinationId: String, favorite: Boolean): Result<Unit> =
-        write(FirebasePaths.favoritePlaces(requireUid()) + "/" + placeId, destinationId, favorite)
-
-    private fun listen(path: (String) -> String): Flow<List<FavoriteRef>> = uidFlow.flatMapLatest { uid ->
+    override fun favoriteDestinations(): Flow<List<FavoriteRef>> = uidFlow.flatMapLatest { uid ->
         if (uid == null) {
             flowOf(emptyList())
         } else {
-            database.getReference(path(uid)).valueFlow().map { snapshot ->
-                snapshot.children
-                    .mapNotNull { child ->
-                        val key = child.key ?: return@mapNotNull null
-                        val dto = child.readOrNull<FavoriteDto>() ?: return@mapNotNull null
-                        FavoriteRef(id = key, destinationId = dto.destinationId.ifBlank { key }, addedAt = dto.addedAt)
-                    }
-                    .sortedByDescending { it.addedAt }
+            db.favoriteDao().observeDestinations(uid).map { rows ->
+                rows.map { FavoriteRef(id = it.destinationId, destinationId = it.destinationId, addedAt = it.addedAt) }
             }
         }
     }
 
-    private suspend fun write(path: String, destinationId: String, favorite: Boolean): Result<Unit> = runCatching {
-        val ref = database.getReference(path)
-        val task = if (favorite) {
+    override fun favoritePlaces(): Flow<List<FavoriteRef>> = uidFlow.flatMapLatest { uid ->
+        if (uid == null) {
+            flowOf(emptyList())
+        } else {
+            db.favoriteDao().observePlaces(uid).map { rows ->
+                rows.map { FavoriteRef(id = it.placeId, destinationId = it.destinationId, addedAt = it.addedAt) }
+            }
+        }
+    }
+
+    override suspend fun setDestinationFavorite(destinationId: String, favorite: Boolean): Result<Unit> = runCatching {
+        val uid = requireUid()
+        val task = writeFirebase(FirebasePaths.favoriteDestinations(uid) + "/" + destinationId, destinationId, favorite)
+        if (favorite) {
+            db.favoriteDao().upsertDestination(FavoriteDestinationEntity(uid, destinationId, System.currentTimeMillis()))
+        } else {
+            db.favoriteDao().deleteDestination(uid, destinationId)
+        }
+        task.awaitBriefly()
+    }
+
+    override suspend fun setPlaceFavorite(placeId: String, destinationId: String, favorite: Boolean): Result<Unit> = runCatching {
+        val uid = requireUid()
+        val task = writeFirebase(FirebasePaths.favoritePlaces(uid) + "/" + placeId, destinationId, favorite)
+        if (favorite) {
+            db.favoriteDao().upsertPlace(FavoritePlaceEntity(uid, placeId, System.currentTimeMillis()))
+        } else {
+            db.favoriteDao().deletePlace(uid, placeId)
+        }
+        task.awaitBriefly()
+    }
+
+    private fun writeFirebase(path: String, destinationId: String, favorite: Boolean): Task<Void> {
+        val ref = firebase.getReference(path)
+        return if (favorite) {
             ref.setValue(mapOf("destinationId" to destinationId, "addedAt" to ServerValue.TIMESTAMP))
         } else {
             ref.removeValue()
         }
-        task.awaitBriefly()
     }
 
     private fun requireUid(): String =
         authRepository.currentUser.value?.uid ?: throw IllegalStateException("Not signed in")
 
     private suspend fun Task<Void>.awaitBriefly() {
-        withTimeoutOrNull(2_000L) { await() }
+        withTimeoutOrNull(WRITE_CONFIRM_TIMEOUT_MS) { await() }
+    }
+
+    private companion object {
+        const val WRITE_CONFIRM_TIMEOUT_MS = 2_000L
     }
 }

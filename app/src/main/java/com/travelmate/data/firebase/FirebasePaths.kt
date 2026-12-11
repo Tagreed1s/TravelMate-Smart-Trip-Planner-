@@ -4,6 +4,7 @@ package com.travelmate.data.firebase
 object FirebasePaths {
     const val CATALOG = "catalog"
     const val DESTINATIONS = "catalog/destinations"
+    const val PLACES = "catalog/places"
     fun places(destinationId: String) = "catalog/places/$destinationId"
     fun profile(uid: String) = "users/$uid/profile"
     fun trips(uid: String) = "users/$uid/trips"

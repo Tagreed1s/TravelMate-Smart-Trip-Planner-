@@ -23,9 +23,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import com.travelmate.R
 import com.travelmate.ui.theme.PreviewSurface
 import com.travelmate.ui.theme.Spacing
 import com.travelmate.ui.theme.TMShapes
@@ -54,7 +56,7 @@ fun TMTextField(
         IconButton(onClick = { passwordVisible = !passwordVisible }) {
             Icon(
                 imageVector = if (passwordVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                contentDescription = if (passwordVisible) "Hide password" else "Show password",
+                contentDescription = stringResource(if (passwordVisible) R.string.cd_hide_password else R.string.cd_show_password),
             )
         }
     }

@@ -1,31 +1,35 @@
 package com.travelmate.ui.preview
 
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.tooling.preview.Preview
+import com.travelmate.R
+import com.travelmate.core.UiText
+import com.travelmate.core.uiText
 import com.travelmate.domain.model.ExpenseCategory
 import com.travelmate.domain.model.User
 import com.travelmate.domain.usecase.TripField
-import com.travelmate.ui.screens.addactivity.AddActivityContent
+import com.travelmate.ui.screens.addactivity.AddActivitySheet
 import com.travelmate.ui.screens.addactivity.AddActivityUiState
 import com.travelmate.ui.screens.cost.CostLine
-import com.travelmate.ui.screens.cost.TripCostSummaryContent
+import com.travelmate.ui.screens.cost.StayNote
+import com.travelmate.ui.screens.cost.TripCostSummaryScreen
 import com.travelmate.ui.screens.cost.TripCostSummaryUiState
-import com.travelmate.ui.screens.createtrip.CreateTripContent
+import com.travelmate.ui.screens.createtrip.CreateTripScreen
 import com.travelmate.ui.screens.createtrip.CreateTripUiState
-import com.travelmate.ui.screens.destination.DestinationDetailsContent
+import com.travelmate.ui.screens.destination.DestinationDetailsScreen
 import com.travelmate.ui.screens.destination.DestinationDetailsUiState
-import com.travelmate.ui.screens.explore.ExploreContent
+import com.travelmate.ui.screens.explore.ExploreScreen
 import com.travelmate.ui.screens.explore.ExploreUiState
-import com.travelmate.ui.screens.itinerary.DailyItineraryContent
+import com.travelmate.ui.screens.itinerary.DailyItineraryScreen
 import com.travelmate.ui.screens.itinerary.DailyItineraryUiState
-import com.travelmate.ui.screens.map.MapContent
+import com.travelmate.ui.screens.map.MapScreen
 import com.travelmate.ui.screens.map.MapUiState
-import com.travelmate.ui.screens.saved.SavedContent
 import com.travelmate.ui.screens.saved.SavedPlace
+import com.travelmate.ui.screens.saved.SavedScreen
 import com.travelmate.ui.screens.saved.SavedTab
 import com.travelmate.ui.screens.saved.SavedUiState
 import com.travelmate.ui.theme.AmbientBackground
@@ -45,9 +49,9 @@ private val previewUser = User(uid = "sample", name = "SAMPLE User", email = "sa
 @Composable
 private fun ExplorePreview() = TravelMateTheme {
     val all = listOf(PreviewData.destinationA, PreviewData.destinationB)
-    ExploreContent(
+    ExploreScreen(
         state = ExploreUiState(all = all, filtered = all, favoriteIds = setOf(PreviewData.destinationA.id), loading = false, user = previewUser),
-        listState = rememberLazyListState(),
+        listState = rememberLazyGridState(),
         contentPadding = PaddingValues(),
         onEvent = {},
         onOpenDestination = {},
@@ -59,9 +63,9 @@ private fun ExplorePreview() = TravelMateTheme {
 @ThemePreviews
 @Composable
 private fun ExploreNoResultsPreview() = TravelMateTheme {
-    ExploreContent(
+    ExploreScreen(
         state = ExploreUiState(query = "zzz", loading = false, user = previewUser),
-        listState = rememberLazyListState(),
+        listState = rememberLazyGridState(),
         contentPadding = PaddingValues(),
         onEvent = {},
         onOpenDestination = {},
@@ -73,9 +77,9 @@ private fun ExploreNoResultsPreview() = TravelMateTheme {
 @ThemePreviews
 @Composable
 private fun ExploreErrorPreview() = TravelMateTheme {
-    ExploreContent(
-        state = ExploreUiState(loading = false, error = "SAMPLE error: permission denied", user = previewUser),
-        listState = rememberLazyListState(),
+    ExploreScreen(
+        state = ExploreUiState(loading = false, error = UiText.Dynamic("SAMPLE error: permission denied"), user = previewUser),
+        listState = rememberLazyGridState(),
         contentPadding = PaddingValues(),
         onEvent = {},
         onOpenDestination = {},
@@ -87,9 +91,9 @@ private fun ExploreErrorPreview() = TravelMateTheme {
 @ThemePreviews
 @Composable
 private fun ExploreLoadingPreview() = TravelMateTheme {
-    ExploreContent(
+    ExploreScreen(
         state = ExploreUiState(loading = true, user = previewUser),
-        listState = rememberLazyListState(),
+        listState = rememberLazyGridState(),
         contentPadding = PaddingValues(),
         onEvent = {},
         onOpenDestination = {},
@@ -105,7 +109,7 @@ private fun ExploreLoadingPreview() = TravelMateTheme {
 @Composable
 private fun DestinationDetailsPreview() = TravelMateTheme {
     AmbientBackground {
-        DestinationDetailsContent(
+        DestinationDetailsScreen(
             state = DestinationDetailsUiState(
                 destination = PreviewData.destinationA,
                 places = PreviewData.places,
@@ -113,7 +117,6 @@ private fun DestinationDetailsPreview() = TravelMateTheme {
                 tipsExpanded = true,
                 isFavorite = true,
             ),
-            destination = PreviewData.destinationA,
             onEvent = {},
             onBack = {},
             onPlanTrip = {},
@@ -126,7 +129,7 @@ private fun DestinationDetailsPreview() = TravelMateTheme {
 @ThemePreviews
 @Composable
 private fun CreateTripPreview() = TravelMateTheme {
-    CreateTripContent(
+    CreateTripScreen(
         state = CreateTripUiState(
             destinationId = PreviewData.destinationA.id,
             startDate = PreviewData.trip.startDate,
@@ -146,7 +149,7 @@ private fun CreateTripPreview() = TravelMateTheme {
 @ThemePreviews
 @Composable
 private fun CreateTripBudgetTooLowPreview() = TravelMateTheme {
-    CreateTripContent(
+    CreateTripScreen(
         state = CreateTripUiState(
             destinationId = PreviewData.destinationA.id,
             startDate = PreviewData.trip.startDate,
@@ -158,7 +161,7 @@ private fun CreateTripBudgetTooLowPreview() = TravelMateTheme {
             suggestedBudgetSar = 400,
             fixedCostSar = 230,
             submitted = true,
-            errors = mapOf(TripField.BUDGET to "Too low for stay and transport. Minimum SAR 230."),
+            errors = mapOf(TripField.BUDGET to uiText(R.string.trip_error_budget_too_low, "SAR 230")),
         ),
         onEvent = {},
         onBack = {},
@@ -169,7 +172,7 @@ private fun CreateTripBudgetTooLowPreview() = TravelMateTheme {
 @ThemePreviews
 @Composable
 private fun CreateTripLoadingPreview() = TravelMateTheme {
-    CreateTripContent(
+    CreateTripScreen(
         state = CreateTripUiState(destinationId = PreviewData.destinationA.id, startDate = PreviewData.trip.startDate),
         onEvent = {},
         onBack = {},
@@ -193,12 +196,11 @@ private fun itineraryState(day: Int) = DailyItineraryUiState(
 @Composable
 private fun DailyItineraryPreview() = TravelMateTheme {
     AmbientBackground {
-        DailyItineraryContent(
+        DailyItineraryScreen(
             state = itineraryState(day = 1),
-            trip = PreviewData.trip,
             onEvent = {},
             onBack = {},
-            onOpenMap = {},
+            onOpenMap = { _, _ -> },
             onOpenCostSummary = {},
             snackbarHostState = remember { SnackbarHostState() },
         )
@@ -209,12 +211,11 @@ private fun DailyItineraryPreview() = TravelMateTheme {
 @Composable
 private fun DailyItineraryEmptyDayPreview() = TravelMateTheme {
     AmbientBackground {
-        DailyItineraryContent(
+        DailyItineraryScreen(
             state = itineraryState(day = 3),
-            trip = PreviewData.trip,
             onEvent = {},
             onBack = {},
-            onOpenMap = {},
+            onOpenMap = { _, _ -> },
             onOpenCostSummary = {},
             snackbarHostState = remember { SnackbarHostState() },
         )
@@ -227,7 +228,7 @@ private fun DailyItineraryEmptyDayPreview() = TravelMateTheme {
 @Composable
 private fun AddActivityPreview() = TravelMateTheme {
     AmbientBackground {
-        AddActivityContent(
+        AddActivitySheet(
             state = AddActivityUiState(loading = false, day = 2, candidates = PreviewData.places.take(4), addedCount = 1),
             onEvent = {},
         )
@@ -239,7 +240,7 @@ private fun AddActivityPreview() = TravelMateTheme {
 @ThemePreviews
 @Composable
 private fun MapPreview() = TravelMateTheme {
-    MapContent(
+    MapScreen(
         state = MapUiState(
             loading = false,
             trip = PreviewData.trip,
@@ -259,7 +260,7 @@ private fun MapPreview() = TravelMateTheme {
 @Composable
 private fun TripCostSummaryPreview() = TravelMateTheme {
     val cost = PreviewData.tripCost
-    TripCostSummaryContent(
+    TripCostSummaryScreen(
         state = TripCostSummaryUiState(
             loading = false,
             trip = PreviewData.trip,
@@ -272,7 +273,7 @@ private fun TripCostSummaryPreview() = TravelMateTheme {
                 CostLine(ExpenseCategory.TRANSPORT, cost.transportSar, 0),
                 CostLine(ExpenseCategory.ACTIVITIES, cost.activitiesSar, 0),
             ),
-            stayNote = "SAR 100 x 2 nights x 1 room",
+            stayNote = StayNote(pricePerNightSar = 100, nights = 2, rooms = 1),
         ),
         onEvent = {},
         onBack = {},
@@ -285,7 +286,7 @@ private fun TripCostSummaryPreview() = TravelMateTheme {
 @ThemePreviews
 @Composable
 private fun SavedTripsPreview() = TravelMateTheme {
-    SavedContent(
+    SavedScreen(
         state = SavedUiState(trips = listOf(PreviewData.trip), tripsLoading = false, favoritesLoading = false),
         contentPadding = PaddingValues(),
         onEvent = {},
@@ -299,7 +300,7 @@ private fun SavedTripsPreview() = TravelMateTheme {
 @ThemePreviews
 @Composable
 private fun SavedDestinationsPreview() = TravelMateTheme {
-    SavedContent(
+    SavedScreen(
         state = SavedUiState(
             tab = SavedTab.DESTINATIONS,
             tripsLoading = false,

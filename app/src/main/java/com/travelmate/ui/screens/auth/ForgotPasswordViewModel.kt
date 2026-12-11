@@ -4,6 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.travelmate.R
+import com.travelmate.core.UiText
+import com.travelmate.core.uiText
 import com.travelmate.data.repository.AuthRepository
 import com.travelmate.di.appContainer
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,7 +17,7 @@ import kotlinx.coroutines.launch
 
 data class ForgotPasswordUiState(
     val email: String = "",
-    val error: String? = null,
+    val error: UiText? = null,
     val loading: Boolean = false,
     /** True after the request was sent; the screen then shows the "check your email" card. */
     val sent: Boolean = false,
@@ -43,7 +46,7 @@ class ForgotPasswordViewModel(private val authRepository: AuthRepository) : View
         val email = _state.value.email.trim()
         if (_state.value.loading) return
         if (!AuthValidation.isValidEmail(email)) {
-            _state.update { it.copy(error = "Enter a valid email") }
+            _state.update { it.copy(error = uiText(R.string.error_email_invalid)) }
             return
         }
         _state.update { it.copy(loading = true, error = null) }

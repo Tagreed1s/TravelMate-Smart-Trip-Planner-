@@ -12,17 +12,17 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.travelmate.di.AppContainer
-import com.travelmate.ui.screens.auth.ForgotPasswordScreen
-import com.travelmate.ui.screens.auth.LoginScreen
-import com.travelmate.ui.screens.auth.SignUpScreen
-import com.travelmate.ui.screens.cost.TripCostSummaryScreen
-import com.travelmate.ui.screens.createtrip.CreateTripScreen
-import com.travelmate.ui.screens.destination.DestinationDetailsScreen
-import com.travelmate.ui.screens.explore.ExploreScreen
-import com.travelmate.ui.screens.itinerary.DailyItineraryScreen
-import com.travelmate.ui.screens.map.MapScreen
-import com.travelmate.ui.screens.profile.ProfileScreen
-import com.travelmate.ui.screens.saved.SavedScreen
+import com.travelmate.ui.screens.auth.ForgotPasswordRoute
+import com.travelmate.ui.screens.auth.LoginRoute
+import com.travelmate.ui.screens.auth.SignUpRoute
+import com.travelmate.ui.screens.cost.TripCostSummaryRoute
+import com.travelmate.ui.screens.createtrip.CreateTripRoute
+import com.travelmate.ui.screens.destination.DestinationDetailsRoute
+import com.travelmate.ui.screens.explore.ExploreRoute
+import com.travelmate.ui.screens.itinerary.DailyItineraryRoute
+import com.travelmate.ui.screens.map.MapRoute
+import com.travelmate.ui.screens.profile.ProfileRoute
+import com.travelmate.ui.screens.saved.SavedRoute
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
@@ -67,14 +67,14 @@ fun TravelMateNavHost(container: AppContainer) {
             exitTransition = { fadeOut(tween(250)) },
         ) {
             composable(Screen.Login.route) {
-                LoginScreen(
+                LoginRoute(
                     onSignedIn = goToExplore,
                     onSignUp = { navController.navigate(Screen.SignUp.route) { launchSingleTop = true } },
                     onForgotPassword = { navController.navigate(Screen.ForgotPassword.route) { launchSingleTop = true } },
                 )
             }
             composable(Screen.SignUp.route) {
-                SignUpScreen(
+                SignUpRoute(
                     onSignedUp = goToExplore,
                     onLogIn = {
                         // Back to the Login screen when it is under Sign Up, otherwise open it.
@@ -87,10 +87,10 @@ fun TravelMateNavHost(container: AppContainer) {
                 )
             }
             composable(Screen.ForgotPassword.route) {
-                ForgotPasswordScreen(onBack = { navController.popBackStack() })
+                ForgotPasswordRoute(onBack = { navController.popBackStack() })
             }
             composable(Screen.Explore.route) {
-                ExploreScreen(
+                ExploreRoute(
                     contentPadding = bottomBarPadding,
                     onOpenDestination = { navController.navigate(Screen.DestinationDetails.createRoute(it)) },
                     onPlanTrip = { navController.navigate(Screen.CreateTrip.createRoute(it)) },
@@ -101,7 +101,7 @@ fun TravelMateNavHost(container: AppContainer) {
                 route = Screen.DestinationDetails.route,
                 arguments = listOf(navArgument(NavArgs.DESTINATION_ID) { type = NavType.StringType }),
             ) {
-                DestinationDetailsScreen(
+                DestinationDetailsRoute(
                     onBack = { navController.popBackStack() },
                     onPlanTrip = { navController.navigate(Screen.CreateTrip.createRoute(it)) },
                 )
@@ -110,7 +110,7 @@ fun TravelMateNavHost(container: AppContainer) {
                 route = Screen.CreateTrip.route,
                 arguments = listOf(navArgument(NavArgs.DESTINATION_ID) { type = NavType.StringType }),
             ) {
-                CreateTripScreen(
+                CreateTripRoute(
                     onBack = { navController.popBackStack() },
                     onTripCreated = { tripId ->
                         // Back from the new plan returns to where planning started, not to the form.
@@ -124,26 +124,32 @@ fun TravelMateNavHost(container: AppContainer) {
                 route = Screen.DailyItinerary.route,
                 arguments = listOf(navArgument(NavArgs.TRIP_ID) { type = NavType.StringType }),
             ) {
-                DailyItineraryScreen(
+                DailyItineraryRoute(
                     onBack = { navController.popBackStack() },
-                    onOpenMap = { navController.navigate(Screen.TripMap.createRoute(it)) },
+                    onOpenMap = { tripId, day -> navController.navigate(Screen.TripMap.createRoute(tripId, day)) },
                     onOpenCostSummary = { navController.navigate(Screen.TripCostSummary.createRoute(it)) },
                 )
             }
             composable(
                 route = Screen.TripMap.route,
-                arguments = listOf(navArgument(NavArgs.TRIP_ID) { type = NavType.StringType }),
+                arguments = listOf(
+                    navArgument(NavArgs.TRIP_ID) { type = NavType.StringType },
+                    navArgument(NavArgs.DAY) {
+                        type = NavType.IntType
+                        defaultValue = 1
+                    },
+                ),
             ) {
-                MapScreen(onBack = { navController.popBackStack() })
+                MapRoute(onBack = { navController.popBackStack() })
             }
             composable(
                 route = Screen.TripCostSummary.route,
                 arguments = listOf(navArgument(NavArgs.TRIP_ID) { type = NavType.StringType }),
             ) {
-                TripCostSummaryScreen(onBack = { navController.popBackStack() })
+                TripCostSummaryRoute(onBack = { navController.popBackStack() })
             }
             composable(Screen.Saved.route) {
-                SavedScreen(
+                SavedRoute(
                     contentPadding = bottomBarPadding,
                     onOpenTrip = { navController.navigate(Screen.DailyItinerary.createRoute(it)) },
                     onOpenDestination = { navController.navigate(Screen.DestinationDetails.createRoute(it)) },
@@ -151,7 +157,7 @@ fun TravelMateNavHost(container: AppContainer) {
                 )
             }
             composable(Screen.Profile.route) {
-                ProfileScreen(contentPadding = bottomBarPadding)
+                ProfileRoute(contentPadding = bottomBarPadding)
             }
         }
     }

@@ -17,8 +17,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.travelmate.R
 import com.travelmate.core.Formatters
 import com.travelmate.ui.theme.PreviewSurface
 import com.travelmate.ui.theme.Spacing
@@ -61,7 +63,7 @@ fun DayPills(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    text = "Day $day",
+                    text = stringResource(R.string.day_number, day),
                     style = MaterialTheme.typography.labelMedium,
                     color = if (selected) colors.primary else colors.textPrimary,
                 )
