@@ -4,7 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.travelmate.R
 import com.travelmate.core.ErrorMessages
+import com.travelmate.core.UiText
+import com.travelmate.core.uiText
 import com.travelmate.data.repository.AuthRepository
 import com.travelmate.di.appContainer
 import kotlinx.coroutines.channels.Channel
@@ -22,11 +25,11 @@ data class SignUpUiState(
     val email: String = "",
     val password: String = "",
     val confirm: String = "",
-    val errors: Map<SignUpField, String> = emptyMap(),
+    val errors: Map<SignUpField, UiText> = emptyMap(),
     /** True after the first tap on Create account; from then on errors update while typing. */
     val submitted: Boolean = false,
     val loading: Boolean = false,
-    val message: String? = null,
+    val message: UiText? = null,
 )
 
 sealed interface SignUpEvent {
@@ -86,13 +89,13 @@ class SignUpViewModel(private val authRepository: AuthRepository) : ViewModel() 
         }
     }
 
-    private fun validate(form: SignUpUiState): Map<SignUpField, String> = buildMap {
-        if (form.name.isBlank()) put(SignUpField.NAME, "Enter your name")
-        if (!AuthValidation.isValidEmail(form.email)) put(SignUpField.EMAIL, "Enter a valid email")
+    private fun validate(form: SignUpUiState): Map<SignUpField, UiText> = buildMap {
+        if (form.name.isBlank()) put(SignUpField.NAME, uiText(R.string.error_name_empty))
+        if (!AuthValidation.isValidEmail(form.email)) put(SignUpField.EMAIL, uiText(R.string.error_email_invalid))
         if (form.password.length < AuthValidation.MIN_PASSWORD) {
-            put(SignUpField.PASSWORD, "At least ${AuthValidation.MIN_PASSWORD} characters")
+            put(SignUpField.PASSWORD, uiText(R.string.error_password_short, AuthValidation.MIN_PASSWORD))
         }
-        if (form.confirm != form.password) put(SignUpField.CONFIRM, "Passwords do not match")
+        if (form.confirm != form.password) put(SignUpField.CONFIRM, uiText(R.string.error_password_mismatch))
     }
 
     companion object {

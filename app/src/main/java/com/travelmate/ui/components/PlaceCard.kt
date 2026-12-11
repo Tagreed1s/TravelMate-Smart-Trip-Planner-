@@ -14,8 +14,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.travelmate.R
 import com.travelmate.core.Formatters
 import com.travelmate.domain.model.Place
 import com.travelmate.ui.theme.Spacing
@@ -36,7 +38,7 @@ fun PlaceCard(
             .clip(TMShapes.card)
             .background(colors.surfaceGlass)
             .border(1.dp, colors.outlineGlass, TMShapes.card)
-            .clickable(onClickLabel = "Show ${place.name}", onClick = onClick),
+            .clickable(onClickLabel = stringResource(R.string.cd_show_place, place.name), onClick = onClick),
     ) {
         RemoteImage(
             url = place.imageUrl,
@@ -53,7 +55,7 @@ fun PlaceCard(
             )
             Spacer(Modifier.height(Spacing.xs))
             Text(
-                text = "${place.type.label} · ${Formatters.priceOrFree(place.priceSar)}",
+                text = dotJoin(place.type.label, priceOrFree(place.priceSar)),
                 style = MaterialTheme.typography.labelMedium,
                 color = colors.textSecondary,
                 maxLines = 1,

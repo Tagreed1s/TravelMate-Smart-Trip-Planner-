@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -25,8 +26,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.travelmate.R
 import com.travelmate.core.Formatters
 import com.travelmate.domain.model.PlaceType
 import com.travelmate.ui.theme.NumberStyle
@@ -53,9 +56,9 @@ fun TimelineItem(
 ) {
     val colors = TravelMateTheme.colors
     Row(modifier = modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-        Column(Modifier.width(56.dp).padding(top = Spacing.md)) {
-            Text(Formatters.time(startMin), style = NumberStyle, color = colors.textPrimary)
-            Text(Formatters.time(endMin), style = NumberStyle, color = colors.textSecondary)
+        Column(Modifier.widthIn(min = 64.dp).padding(top = Spacing.md, end = Spacing.xs)) {
+            Text(Formatters.time(startMin), style = NumberStyle, color = colors.textPrimary, maxLines = 1, softWrap = false)
+            Text(Formatters.time(endMin), style = NumberStyle, color = colors.textSecondary, maxLines = 1, softWrap = false)
         }
         Box(Modifier.width(20.dp).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
             if (showLine) {
@@ -90,15 +93,18 @@ fun TimelineItem(
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = "${type.label} · " +
-                            if (priceSar == 0) "Free" else "${Formatters.money(priceSar)} per person",
+                        text = dotJoin(
+                            type.label,
+                            if (priceSar == 0) stringResource(R.string.price_free)
+                            else stringResource(R.string.price_per_person, Formatters.money(priceSar)),
+                        ),
                         style = MaterialTheme.typography.labelMedium,
                         color = colors.textSecondary,
                     )
                 }
                 if (onRemove != null) {
                     IconButton(onClick = onRemove) {
-                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Remove $name", tint = colors.textSecondary)
+                        Icon(Icons.Rounded.DeleteOutline, contentDescription = stringResource(R.string.cd_remove_item, name), tint = colors.textSecondary)
                     }
                 }
             }

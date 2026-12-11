@@ -1,19 +1,23 @@
 package com.travelmate.data.repository
 
+import android.util.Log
+import androidx.room.withTransaction
+import com.google.android.gms.tasks.Task
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ServerValue
-import com.google.android.gms.tasks.Task
-import com.travelmate.data.dto.TripDto
 import com.travelmate.data.dto.distinctPlaceCount
-import com.travelmate.data.dto.readOrNull
-import com.travelmate.data.dto.toDomain
 import com.travelmate.data.dto.toWriteMap
 import com.travelmate.data.firebase.FirebasePaths
-import com.travelmate.data.firebase.valueFlow
+import com.travelmate.data.local.TravelMateDatabase
+import com.travelmate.data.local.toDomain
+import com.travelmate.data.local.toEntity
+import com.travelmate.data.local.toInterestEntities
+import com.travelmate.data.local.toItemEntities
 import com.travelmate.domain.model.Expense
 import com.travelmate.domain.model.ItineraryItem
 import com.travelmate.domain.model.Trip
 import com.travelmate.domain.model.TripCost
+import com.travelmate.domain.usecase.CalculateTripCostUseCase
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -31,13 +35,13 @@ interface TripRepository {
     /** Saves a new trip and returns its id. */
     suspend fun createTrip(trip: Trip): Result<String>
 
-    /** Replaces all items and the totals in one atomic write (Daily Itinerary remove, Add Activity). */
+    /** Replaces all items of a trip (Daily Itinerary remove, Add Activity). */
     suspend fun replaceItems(tripId: String, items: List<ItineraryItem>, cost: TripCost): Result<Unit>
 
-    /** Adds or updates one expense and stores the new trip total in the same write. Returns the expense id. */
+    /** Adds or updates one expense. Returns the expense id. */
     suspend fun saveExpense(tripId: String, expense: Expense, totalCostSar: Int): Result<String>
 
-    /** Removes one expense and stores the new trip total in the same write. */
+    /** Removes one expense. */
     suspend fun deleteExpense(tripId: String, expenseId: String, totalCostSar: Int): Result<Unit>
 
     suspend fun renameTrip(tripId: String, name: String): Result<Unit>
@@ -46,16 +50,22 @@ interface TripRepository {
 }
 
 /**
- * Trips live under /users/{uid}/trips/{tripId}. Only the signed-in user can read or write them (security rules).
+ * Trips are read from Room (Trip, TripInterest, ItineraryItem, Expense joined in TripWithDetails), so they
+ * open after a restart and without internet.
  *
- * Writes update the local cache at once, so every screen that listens to the trip redraws immediately.
- * The repository then waits briefly for the server: fast errors (for example permission denied) are reported,
- * but the UI is never blocked while offline because the write stays queued and is sent later.
+ * Every change is written in three steps:
+ * 1. Firebase /users/{uid}/trips/{tripId}: the local Firebase cache takes it at once and sends it when online.
+ * 2. Room: the screens that observe the trip redraw immediately.
+ * 3. A short wait for the server, so fast errors (for example permission denied) are reported. Offline the
+ *    wait just ends and the write stays queued.
+ * FirebaseSync later copies the server version back into Room, which also brings in changes from other phones.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-class FirebaseTripRepository(
-    private val database: FirebaseDatabase,
+class RoomTripRepository(
+    private val db: TravelMateDatabase,
+    private val firebase: FirebaseDatabase,
     private val authRepository: AuthRepository,
+    private val calculateTripCost: CalculateTripCostUseCase,
 ) : TripRepository {
 
     private val uidFlow = authRepository.currentUser.map { it?.uid }.distinctUntilChanged()
@@ -64,30 +74,28 @@ class FirebaseTripRepository(
         if (uid == null) {
             flowOf(emptyList())
         } else {
-            database.getReference(FirebasePaths.trips(uid)).valueFlow().map { snapshot ->
-                snapshot.children
-                    .mapNotNull { child -> child.readOrNull<TripDto>()?.toDomain(child.key.orEmpty()) }
-                    .sortedByDescending { it.updatedAt }
-            }
+            db.tripDao().observeTrips(uid).map { rows -> rows.mapNotNull { it.toDomain(calculateTripCost) } }
         }
     }
 
     override fun trip(tripId: String): Flow<Trip?> = uidFlow.flatMapLatest { uid ->
-        if (uid == null) {
-            flowOf(null)
-        } else {
-            database.getReference(FirebasePaths.trip(uid, tripId)).valueFlow().map { snapshot ->
-                if (snapshot.exists()) snapshot.readOrNull<TripDto>()?.toDomain(tripId) else null
-            }
-        }
+        if (uid == null) flowOf(null) else db.tripDao().observeTrip(uid, tripId).map { it?.toDomain(calculateTripCost) }
     }
 
     override suspend fun createTrip(trip: Trip): Result<String> = runCatching {
         val uid = requireUid()
-        val ref = database.getReference(FirebasePaths.trips(uid)).push()
+        val ref = firebase.getReference(FirebasePaths.trips(uid)).push()
         val tripId = requireNotNull(ref.key)
         val items = trip.items.map { it.copy(id = requireNotNull(ref.child("items").push().key)) }
-        ref.setValue(trip.copy(id = tripId, items = items).toWriteMap()).awaitBriefly()
+        val saved = trip.copy(id = tripId, items = items)
+        val task = ref.setValue(saved.toWriteMap())
+        localWrite("create trip") {
+            val now = System.currentTimeMillis()
+            db.tripDao().upsert(saved.toEntity(uid, now))
+            db.tripDao().insertInterests(saved.interests.toInterestEntities(tripId))
+            db.itineraryItemDao().insertAll(items.toItemEntities(tripId))
+        }
+        task.awaitBriefly()
         tripId
     }
 
@@ -96,26 +104,39 @@ class FirebaseTripRepository(
         items: List<ItineraryItem>,
         cost: TripCost,
     ): Result<Unit> = runCatching {
-        tripRef(tripId).updateChildren(
+        val task = tripRef(tripId).updateChildren(
             mapOf(
                 "items" to items.toWriteMap(),
                 "totalCostSar" to cost.totalSar,
                 "placesCount" to items.distinctPlaceCount(),
                 "updatedAt" to ServerValue.TIMESTAMP,
             ),
-        ).awaitBriefly()
+        )
+        localWrite("replace items") {
+            db.itineraryItemDao().deleteForTrip(tripId)
+            db.itineraryItemDao().insertAll(items.toItemEntities(tripId))
+            db.tripDao().touch(tripId, System.currentTimeMillis())
+        }
+        task.awaitBriefly()
     }
 
     override suspend fun saveExpense(tripId: String, expense: Expense, totalCostSar: Int): Result<String> = runCatching {
         val ref = tripRef(tripId)
         val expenseId = expense.id.ifBlank { requireNotNull(ref.child("expenses").push().key) }
-        ref.updateChildren(
+        val saved = expense.copy(id = expenseId)
+        val task = ref.updateChildren(
             mapOf(
-                "expenses/$expenseId" to expense.copy(id = expenseId).toWriteMap(),
+                "expenses/$expenseId" to saved.toWriteMap(),
                 "totalCostSar" to totalCostSar,
                 "updatedAt" to ServerValue.TIMESTAMP,
             ),
-        ).awaitBriefly()
+        )
+        localWrite("save expense") {
+            val now = System.currentTimeMillis()
+            db.expenseDao().upsert(saved.toEntity(tripId, now))
+            db.tripDao().touch(tripId, now)
+        }
+        task.awaitBriefly()
         expenseId
     }
 
@@ -126,22 +147,37 @@ class FirebaseTripRepository(
             "totalCostSar" to totalCostSar,
             "updatedAt" to ServerValue.TIMESTAMP,
         )
-        tripRef(tripId).updateChildren(update).awaitBriefly()
+        val task = tripRef(tripId).updateChildren(update)
+        localWrite("delete expense") {
+            db.expenseDao().deleteById(expenseId)
+            db.tripDao().touch(tripId, System.currentTimeMillis())
+        }
+        task.awaitBriefly()
     }
 
     override suspend fun renameTrip(tripId: String, name: String): Result<Unit> = runCatching {
-        val clean = name.trim()
+        val clean = name.trim().take(MAX_NAME)
         require(clean.isNotEmpty()) { "Enter a name" }
-        tripRef(tripId).updateChildren(
-            mapOf("name" to clean.take(MAX_NAME), "updatedAt" to ServerValue.TIMESTAMP),
-        ).awaitBriefly()
+        val task = tripRef(tripId).updateChildren(mapOf("name" to clean, "updatedAt" to ServerValue.TIMESTAMP))
+        localWrite("rename trip") { db.tripDao().rename(tripId, clean, System.currentTimeMillis()) }
+        task.awaitBriefly()
     }
 
     override suspend fun deleteTrip(tripId: String): Result<Unit> = runCatching {
-        tripRef(tripId).removeValue().awaitBriefly()
+        val task = tripRef(tripId).removeValue()
+        localWrite("delete trip") { db.tripDao().deleteById(tripId) }
+        task.awaitBriefly()
     }
 
-    private fun tripRef(tripId: String) = database.getReference(FirebasePaths.trip(requireUid(), tripId))
+    /**
+     * Writes to Room in one transaction. A failure here is logged, not shown: the change is already in
+     * Firebase, and FirebaseSync will copy it into Room.
+     */
+    private suspend fun localWrite(what: String, block: suspend () -> Unit) {
+        runCatching { db.withTransaction { block() } }.onFailure { Log.w(TAG, "Room write failed: $what", it) }
+    }
+
+    private fun tripRef(tripId: String) = firebase.getReference(FirebasePaths.trip(requireUid(), tripId))
 
     private fun requireUid(): String =
         authRepository.currentUser.value?.uid ?: throw IllegalStateException("Not signed in")
@@ -152,6 +188,7 @@ class FirebaseTripRepository(
     }
 
     private companion object {
+        const val TAG = "TripRepository"
         const val WRITE_CONFIRM_TIMEOUT_MS = 2_000L
         const val MAX_NAME = 60
     }

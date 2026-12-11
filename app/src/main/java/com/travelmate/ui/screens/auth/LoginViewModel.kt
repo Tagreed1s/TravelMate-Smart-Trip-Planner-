@@ -4,7 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.travelmate.R
 import com.travelmate.core.ErrorMessages
+import com.travelmate.core.UiText
+import com.travelmate.core.uiText
 import com.travelmate.data.repository.AuthRepository
 import com.travelmate.di.appContainer
 import kotlinx.coroutines.channels.Channel
@@ -20,12 +23,12 @@ enum class LoginField { EMAIL, PASSWORD }
 data class LoginUiState(
     val email: String = "",
     val password: String = "",
-    val errors: Map<LoginField, String> = emptyMap(),
+    val errors: Map<LoginField, UiText> = emptyMap(),
     /** True after the first tap on Log in; from then on errors update while typing. */
     val submitted: Boolean = false,
     val loading: Boolean = false,
     /** Snackbar text, for example a Firebase error. */
-    val message: String? = null,
+    val message: UiText? = null,
 )
 
 sealed interface LoginEvent {
@@ -33,6 +36,9 @@ sealed interface LoginEvent {
     data class PasswordChanged(val value: String) : LoginEvent
     data object Submit : LoginEvent
     data object MessageShown : LoginEvent
+
+    /** Leaving for Sign Up or Forgot Password: old field errors should not be waiting on return. */
+    data object ClearErrors : LoginEvent
 }
 
 sealed interface LoginEffect {
@@ -53,6 +59,7 @@ class LoginViewModel(private val authRepository: AuthRepository) : ViewModel() {
             is LoginEvent.PasswordChanged -> updateForm { it.copy(password = event.value) }
             LoginEvent.Submit -> submit()
             LoginEvent.MessageShown -> _state.update { it.copy(message = null) }
+            LoginEvent.ClearErrors -> _state.update { it.copy(errors = emptyMap(), submitted = false, message = null) }
         }
     }
 
@@ -80,10 +87,10 @@ class LoginViewModel(private val authRepository: AuthRepository) : ViewModel() {
         }
     }
 
-    private fun validate(form: LoginUiState): Map<LoginField, String> = buildMap {
-        if (!AuthValidation.isValidEmail(form.email)) put(LoginField.EMAIL, "Enter a valid email")
+    private fun validate(form: LoginUiState): Map<LoginField, UiText> = buildMap {
+        if (!AuthValidation.isValidEmail(form.email)) put(LoginField.EMAIL, uiText(R.string.error_email_invalid))
         if (form.password.length < AuthValidation.MIN_PASSWORD) {
-            put(LoginField.PASSWORD, "At least ${AuthValidation.MIN_PASSWORD} characters")
+            put(LoginField.PASSWORD, uiText(R.string.error_password_short, AuthValidation.MIN_PASSWORD))
         }
     }
 
