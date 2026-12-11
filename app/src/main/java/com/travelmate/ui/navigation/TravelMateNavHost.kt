@@ -16,7 +16,7 @@ import com.travelmate.ui.screens.auth.ForgotPasswordRoute
 import com.travelmate.ui.screens.auth.LoginRoute
 import com.travelmate.ui.screens.auth.SignUpRoute
 import com.travelmate.ui.screens.cost.TripCostSummaryRoute
-import com.travelmate.ui.screens.createtrip.CreateTripRoute
+import com.travelmate.ui.screens.createtrips.CreateTripRoute
 import com.travelmate.ui.screens.destination.DestinationDetailsRoute
 import com.travelmate.ui.screens.explore.ExploreRoute
 import com.travelmate.ui.screens.itinerary.DailyItineraryRoute
@@ -162,3 +162,4 @@ fun TravelMateNavHost(container: AppContainer) {
         }
     }
 }
+

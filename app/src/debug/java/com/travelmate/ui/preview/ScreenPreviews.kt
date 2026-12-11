@@ -18,8 +18,8 @@ import com.travelmate.ui.screens.cost.CostLine
 import com.travelmate.ui.screens.cost.StayNote
 import com.travelmate.ui.screens.cost.TripCostSummaryScreen
 import com.travelmate.ui.screens.cost.TripCostSummaryUiState
-import com.travelmate.ui.screens.createtrip.CreateTripScreen
-import com.travelmate.ui.screens.createtrip.CreateTripUiState
+import com.travelmate.ui.screens.createtrips.CreateTripScreen
+import com.travelmate.ui.screens.createtrips.CreateTripUiState
 import com.travelmate.ui.screens.destination.DestinationDetailsScreen
 import com.travelmate.ui.screens.destination.DestinationDetailsUiState
 import com.travelmate.ui.screens.explore.ExploreScreen
@@ -316,3 +316,4 @@ private fun SavedDestinationsPreview() = TravelMateTheme {
         snackbarHostState = remember { SnackbarHostState() },
     )
 }
+
