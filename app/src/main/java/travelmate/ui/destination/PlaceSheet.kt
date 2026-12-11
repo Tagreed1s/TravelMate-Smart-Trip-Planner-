@@ -26,7 +26,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.travelmate.R
 import com.travelmate.core.Formatters
 import com.travelmate.domain.model.Place
 import com.travelmate.ui.components.FavoriteSlot
@@ -34,11 +36,12 @@ import com.travelmate.ui.components.GlassCard
 import com.travelmate.ui.components.RemoteImage
 import com.travelmate.ui.components.icon
 import com.travelmate.ui.components.label
+import com.travelmate.ui.components.priceOrFree
 import com.travelmate.ui.theme.Spacing
 import com.travelmate.ui.theme.TMShapes
 import com.travelmate.ui.theme.TravelMateTheme
 
-/**Place details opened from Highlights: photo, description, hours, visit length, price, and a heart to save it. */
+/** Place details opened from Highlights: photo, description, hours, visit length, price, and a heart to save it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlaceSheet(
@@ -95,10 +98,10 @@ fun PlaceDetails(place: Place, isFavorite: Boolean? = null, onToggleFavorite: ((
         }
         GlassCard(modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                if (place.openingHours.isNotBlank()) InfoRow(Icons.Rounded.Schedule, "Opening hours", place.openingHours)
-                place.schedule?.let { InfoRow(Icons.Rounded.Event, "Schedule", it) }
-                InfoRow(Icons.Rounded.Timer, "Typical visit", Formatters.duration(place.durationMin))
-                InfoRow(Icons.Rounded.Payments, "Price per person", Formatters.priceOrFree(place.priceSar))
+                if (place.openingHours.isNotBlank()) InfoRow(Icons.Rounded.Schedule, stringResource(R.string.place_opening_hours), place.openingHours)
+                place.schedule?.let { InfoRow(Icons.Rounded.Event, stringResource(R.string.place_schedule), it) }
+                InfoRow(Icons.Rounded.Timer, stringResource(R.string.place_typical_visit), Formatters.duration(place.durationMin))
+                InfoRow(Icons.Rounded.Payments, stringResource(R.string.place_price_per_person), priceOrFree(place.priceSar))
             }
         }
     }

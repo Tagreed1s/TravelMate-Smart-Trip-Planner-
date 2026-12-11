@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,8 +35,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.travelmate.R
 import com.travelmate.core.Formatters
 import com.travelmate.domain.model.Destination
 import com.travelmate.domain.model.Place
@@ -50,11 +53,12 @@ import com.travelmate.ui.components.TMChip
 import com.travelmate.ui.theme.Spacing
 import com.travelmate.ui.theme.TravelMateTheme
 
-/**320 dp image pager with scrim, page dots, a glass back button and the save (heart) button. */
+/** 320 dp image pager with scrim, page dots, a glass back button and the save (heart) button. */
 @Composable
 fun DestinationHero(
     destination: Destination,
-    onBack: () -> Unit,
+    /** Null when the screen pins its own back button above the scrolling content. */
+    onBack: (() -> Unit)?,
     isFavorite: Boolean? = null,
     onToggleFavorite: (() -> Unit)? = null,
 ) {
@@ -70,7 +74,15 @@ fun DestinationHero(
             modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(Spacing.sm),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            GlassIconButton(icon = Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", onClick = onBack)
+            if (onBack != null) {
+                GlassIconButton(
+                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = stringResource(R.string.action_back),
+                    onClick = onBack,
+                )
+            } else {
+                Spacer(Modifier.size(48.dp))
+            }
             FavoriteSlot(isFavorite = isFavorite, onToggleFavorite = onToggleFavorite)
         }
         if (images.size > 1) {
@@ -95,13 +107,13 @@ fun DestinationHero(
 @Composable
 fun StatRow(destination: Destination, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        StatCard("Best time", destination.bestTimeToVisit, Modifier.weight(1f))
+        StatCard(stringResource(R.string.stat_best_time), destination.bestTimeToVisit, Modifier.weight(1f))
         StatCard(
-            "Daily spend",
-            "${Formatters.money(destination.dailySpendMinSar)} - ${destination.dailySpendMaxSar}",
+            stringResource(R.string.stat_daily_spend),
+            stringResource(R.string.daily_spend_range, Formatters.money(destination.dailySpendMinSar), destination.dailySpendMaxSar),
             Modifier.weight(1f),
         )
-        StatCard("Weather", destination.weatherRange, Modifier.weight(1f))
+        StatCard(stringResource(R.string.stat_weather), destination.weatherRange, Modifier.weight(1f))
     }
 }
 
@@ -125,7 +137,7 @@ fun AboutSection(
     val colors = TravelMateTheme.colors
     var overflows by remember { mutableStateOf(false) }
     Column(modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        SectionTitle("About")
+        SectionTitle(stringResource(R.string.section_about))
         Text(destination.summary, style = MaterialTheme.typography.bodyLarge, color = colors.textPrimary)
         Text(
             text = destination.description,
@@ -137,7 +149,7 @@ fun AboutSection(
         )
         if (expanded || overflows) {
             TextButton(onClick = onToggle, contentPadding = PaddingValues(0.dp)) {
-                Text(if (expanded) "Less" else "More", color = colors.secondary)
+                Text(stringResource(if (expanded) R.string.action_less else R.string.action_more), color = colors.secondary)
             }
         }
     }
@@ -152,14 +164,14 @@ fun HighlightsSection(
     onPlaceClick: (Place) -> Unit,
 ) {
     val filters = listOf(
-        null to "All",
-        PlaceType.ATTRACTION to "Attractions",
-        PlaceType.RESTAURANT to "Food",
-        PlaceType.ACTIVITY to "Activities",
-        PlaceType.EVENT to "Events",
+        null to stringResource(R.string.filter_all),
+        PlaceType.ATTRACTION to stringResource(R.string.place_type_attractions),
+        PlaceType.RESTAURANT to stringResource(R.string.filter_food),
+        PlaceType.ACTIVITY to stringResource(R.string.place_type_activities),
+        PlaceType.EVENT to stringResource(R.string.place_type_events),
     )
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        SectionTitle("Highlights", Modifier.padding(horizontal = Spacing.gutter))
+        SectionTitle(stringResource(R.string.section_highlights), Modifier.padding(horizontal = Spacing.gutter))
         LazyRow(
             contentPadding = PaddingValues(horizontal = Spacing.gutter),
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
@@ -170,7 +182,7 @@ fun HighlightsSection(
         }
         if (places.isEmpty()) {
             Text(
-                "Nothing in this category yet.",
+                stringResource(R.string.highlights_empty),
                 style = MaterialTheme.typography.bodyMedium,
                 color = TravelMateTheme.colors.textSecondary,
                 modifier = Modifier.padding(horizontal = Spacing.gutter),
@@ -199,10 +211,10 @@ fun TipsSection(
     val colors = TravelMateTheme.colors
     GlassCard(modifier = modifier.fillMaxWidth().animateContentSize(), onClick = onToggle) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Tips (${tips.size})", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.tips_title, tips.size), style = MaterialTheme.typography.titleMedium, color = colors.textPrimary, modifier = Modifier.weight(1f))
             Icon(
                 if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                contentDescription = if (expanded) "Hide tips" else "Show tips",
+                contentDescription = stringResource(if (expanded) R.string.cd_hide_tips else R.string.cd_show_tips),
                 tint = colors.textSecondary,
             )
         }

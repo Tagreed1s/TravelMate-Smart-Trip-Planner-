@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.travelmate.core.ErrorMessages
+import com.travelmate.core.UiText
 import com.travelmate.data.repository.CatalogRepository
 import com.travelmate.data.repository.FavoriteRepository
 import com.travelmate.di.appContainer
@@ -26,7 +27,7 @@ import kotlinx.coroutines.launch
 data class DestinationDetailsUiState(
     val destination: Destination? = null,
     val places: List<Place> = emptyList(),
-    /** null= All. */
+    /** null = All. */
     val filter: PlaceType? = null,
     val aboutExpanded: Boolean = false,
     val tipsExpanded: Boolean = false,
@@ -35,7 +36,7 @@ data class DestinationDetailsUiState(
     val favoritePlaceIds: Set<String> = emptySet(),
     val loading: Boolean = true,
     val notFound: Boolean = false,
-    val error: String? = null,
+    val error: UiText? = null,
 ) {
     val filteredPlaces: List<Place>
         get() = if (filter == null) places else places.filter { it.type == filter }
