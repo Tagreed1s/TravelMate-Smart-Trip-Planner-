@@ -1,0 +1,143 @@
+Folder tree of app/src/main/java/com/travelmate (generated 2026-12-09 from the project folder, 107 Kotlin files).
+New since Milestone 3 Stage 2: core/UiText.kt, data/local/ (Room), data/sync/FirebaseSync.kt,
+ui/components/AdaptiveLayout.kt and ui/components/TextFormats.kt.
+Preview-only code with sample data is in app/src/debug/java/com/travelmate/ui/preview/ (not in the release build).
+The Room schema is exported to app/schemas/com.travelmate.data.local.TravelMateDatabase/1.json.
+
+app/src/main/java/com/travelmate/
+├── core/
+│   ├── ErrorMessages.kt
+│   ├── Formatters.kt
+│   └── UiText.kt
+├── data/
+│   ├── dto/
+│   │   ├── CatalogDtos.kt
+│   │   ├── Mappers.kt
+│   │   └── UserDtos.kt
+│   ├── firebase/
+│   │   ├── FirebaseFlows.kt
+│   │   └── FirebasePaths.kt
+│   ├── local/
+│   │   ├── dao/
+│   │   │   ├── DestinationDao.kt
+│   │   │   ├── ExpenseDao.kt
+│   │   │   ├── FavoriteDao.kt
+│   │   │   ├── ItineraryItemDao.kt
+│   │   │   ├── PlaceDao.kt
+│   │   │   ├── TripDao.kt
+│   │   │   └── UserDao.kt
+│   │   ├── entity/
+│   │   │   ├── CatalogEntities.kt
+│   │   │   ├── Relations.kt
+│   │   │   ├── TripEntities.kt
+│   │   │   └── UserEntities.kt
+│   │   ├── LocalMappers.kt
+│   │   └── TravelMateDatabase.kt
+│   ├── repository/
+│   │   ├── AuthRepository.kt
+│   │   ├── CatalogRepository.kt
+│   │   ├── FavoriteRepository.kt
+│   │   └── TripRepository.kt
+│   └── sync/
+│       └── FirebaseSync.kt
+├── di/
+│   └── AppContainer.kt
+├── domain/
+│   ├── model/
+│   │   ├── Destination.kt
+│   │   ├── Expense.kt
+│   │   ├── Favorite.kt
+│   │   ├── Place.kt
+│   │   ├── Trip.kt
+│   │   ├── TripCost.kt
+│   │   ├── TripRequest.kt
+│   │   └── User.kt
+│   ├── usecase/
+│   │   ├── CalculateTripCostUseCase.kt
+│   │   ├── EditItineraryUseCase.kt
+│   │   ├── GenerateItineraryUseCase.kt
+│   │   ├── PlanningRules.kt
+│   │   ├── ScheduleDayUseCase.kt
+│   │   ├── SuggestBudgetUseCase.kt
+│   │   └── ValidateTripInputUseCase.kt
+│   └── util/
+│       └── Distance.kt
+├── ui/
+│   ├── components/
+│   │   ├── AdaptiveLayout.kt
+│   │   ├── BudgetBar.kt
+│   │   ├── DayPills.kt
+│   │   ├── DestinationCard.kt
+│   │   ├── EmptyState.kt
+│   │   ├── ExpenseCategoryUi.kt
+│   │   ├── FavoriteButton.kt
+│   │   ├── GlassCard.kt
+│   │   ├── PlaceCard.kt
+│   │   ├── PlaceTypeUi.kt
+│   │   ├── RemoteImage.kt
+│   │   ├── TextFormats.kt
+│   │   ├── TimelineItem.kt
+│   │   ├── TMChip.kt
+│   │   ├── TMPrimaryButton.kt
+│   │   ├── TMSecondaryButton.kt
+│   │   ├── TMSegmented.kt
+│   │   ├── TMStepper.kt
+│   │   ├── TMTextField.kt
+│   │   └── TMTopBar.kt
+│   ├── navigation/
+│   │   ├── BottomBar.kt
+│   │   ├── MainScaffold.kt
+│   │   ├── Routes.kt
+│   │   └── TravelMateNavHost.kt
+│   ├── screens/
+│   │   ├── addactivity/
+│   │   │   ├── AddActivitySheet.kt
+│   │   │   └── AddActivityViewModel.kt
+│   │   ├── auth/
+│   │   │   ├── AuthComponents.kt
+│   │   │   ├── AuthValidation.kt
+│   │   │   ├── ForgotPasswordScreen.kt
+│   │   │   ├── ForgotPasswordViewModel.kt
+│   │   │   ├── LoginScreen.kt
+│   │   │   ├── LoginViewModel.kt
+│   │   │   ├── SignUpScreen.kt
+│   │   │   └── SignUpViewModel.kt
+│   │   ├── cost/
+│   │   │   ├── EditExpensesSheet.kt
+│   │   │   ├── TripCostSummaryScreen.kt
+│   │   │   └── TripCostSummaryViewModel.kt
+│   │   ├── createtrip/
+│   │   │   ├── CreateTripScreen.kt
+│   │   │   ├── CreateTripViewModel.kt
+│   │   │   └── StartDatePickerDialog.kt
+│   │   ├── destination/
+│   │   │   ├── DestinationComponents.kt
+│   │   │   ├── DestinationDetailsScreen.kt
+│   │   │   ├── DestinationDetailsViewModel.kt
+│   │   │   └── PlaceSheet.kt
+│   │   ├── explore/
+│   │   │   ├── ExploreScreen.kt
+│   │   │   └── ExploreViewModel.kt
+│   │   ├── itinerary/
+│   │   │   ├── DailyItineraryScreen.kt
+│   │   │   ├── DailyItineraryViewModel.kt
+│   │   │   └── ItineraryComponents.kt
+│   │   ├── map/
+│   │   │   ├── MapScreen.kt
+│   │   │   └── MapViewModel.kt
+│   │   ├── profile/
+│   │   │   ├── ProfileScreen.kt
+│   │   │   └── ProfileViewModel.kt
+│   │   └── saved/
+│   │       ├── SavedScreen.kt
+│   │       └── SavedViewModel.kt
+│   └── theme/
+│       ├── Background.kt
+│       ├── Color.kt
+│       ├── Previews.kt
+│       ├── Shape.kt
+│       ├── Spacing.kt
+│       ├── Theme.kt
+│       └── Type.kt
+├── MainActivity.kt
+└── TravelMateApp.kt

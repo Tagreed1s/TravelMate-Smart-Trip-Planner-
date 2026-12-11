@@ -1,6 +1,5 @@
 package com.travelmate.ui.screens.cost
 
-
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,8 +16,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -32,10 +31,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import com.travelmate.R
 import com.travelmate.core.Formatters
+import com.travelmate.core.asString
 import com.travelmate.domain.model.Expense
 import com.travelmate.domain.model.ExpenseCategory
 import com.travelmate.ui.components.GlassCard
@@ -94,15 +96,15 @@ fun EditExpensesContent(
             .padding(bottom = Spacing.xl),
         verticalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
-        Text("Edit expenses", style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
+        Text(stringResource(R.string.expenses_title), style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
         Text(
-            "Costs for the whole group that the app cannot calculate, such as flights. They are added to the trip total.",
+            stringResource(R.string.expenses_intro),
             style = MaterialTheme.typography.bodyMedium,
             color = colors.textSecondary,
         )
 
         if (expenses.isEmpty()) {
-            Text("No expenses added yet.", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+            Text(stringResource(R.string.expenses_empty), style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
         } else {
             GlassCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = Spacing.xs)) {
                 expenses.forEachIndexed { index, expense ->
@@ -117,7 +119,11 @@ fun EditExpensesContent(
             }
         }
 
-        Text(if (editing) "Edit expense" else "Add an expense", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
+        Text(
+            stringResource(if (editing) R.string.expenses_edit_one else R.string.expenses_add_one),
+            style = MaterialTheme.typography.titleMedium,
+            color = colors.textPrimary,
+        )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             ExpenseCategory.entries.forEach { category ->
                 TMChip(
@@ -130,23 +136,23 @@ fun EditExpensesContent(
         TMTextField(
             value = form.title,
             onValueChange = { onEvent(TripCostSummaryEvent.FormTitleChanged(it)) },
-            label = "What is it? (optional)",
-            placeholder = "Return flights",
+            label = stringResource(R.string.expenses_what),
+            placeholder = stringResource(R.string.expenses_what_hint),
             leadingIcon = Icons.Rounded.Edit,
-            error = form.errors[ExpenseField.TITLE],
+            error = form.errors[ExpenseField.TITLE]?.asString(),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
         )
         TMTextField(
             value = form.amountText,
             onValueChange = { onEvent(TripCostSummaryEvent.FormAmountChanged(it)) },
-            label = "Amount for the group (SAR)",
+            label = stringResource(R.string.expenses_amount),
             leadingIcon = Icons.Rounded.Payments,
-            error = form.errors[ExpenseField.AMOUNT],
+            error = form.errors[ExpenseField.AMOUNT]?.asString(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
         )
         TMPrimaryButton(
-            text = if (editing) "Save changes" else "Add expense",
+            text = stringResource(if (editing) R.string.expenses_save_changes else R.string.expenses_add),
             onClick = {
                 focusManager.clearFocus()
                 onEvent(TripCostSummaryEvent.SaveExpense)
@@ -155,7 +161,7 @@ fun EditExpensesContent(
         )
         if (editing) {
             TextButton(onClick = { onEvent(TripCostSummaryEvent.CancelEdit) }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                Text("Cancel editing", color = colors.secondary)
+                Text(stringResource(R.string.expenses_cancel_edit), color = colors.secondary)
             }
         }
     }
@@ -164,6 +170,8 @@ fun EditExpensesContent(
 @Composable
 private fun ExpenseRow(expense: Expense, selected: Boolean, onEdit: () -> Unit, onDelete: () -> Unit) {
     val colors = TravelMateTheme.colors
+    // Expenses saved without a title show their category name instead.
+    val title = expense.title.ifBlank { expense.category.label }
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = Spacing.md),
         verticalAlignment = Alignment.CenterVertically,
@@ -173,15 +181,15 @@ private fun ExpenseRow(expense: Expense, selected: Boolean, onEdit: () -> Unit, 
         Column(
             Modifier
                 .weight(1f)
-                .clickable(onClickLabel = "Edit ${expense.title}", onClick = onEdit)
+                .clickable(onClickLabel = stringResource(R.string.cd_edit_item, title), onClick = onEdit)
                 .padding(vertical = Spacing.sm),
         ) {
-            Text(expense.title, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+            Text(title, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
             Text(expense.category.label, style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
         }
         Text(Formatters.money(expense.amountSar), style = MaterialTheme.typography.labelLarge, color = colors.textPrimary)
         IconButton(onClick = onDelete) {
-            Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete ${expense.title}", tint = colors.textSecondary)
+            Icon(Icons.Rounded.DeleteOutline, contentDescription = stringResource(R.string.cd_delete_item, title), tint = colors.textSecondary)
         }
     }
 }
@@ -206,4 +214,3 @@ private fun EditExpensesListPreview() = PreviewSurface {
         onEvent = {},
     )
 }
-

@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.travelmate.core.ErrorMessages
+import com.travelmate.core.UiText
 import com.travelmate.data.repository.CatalogRepository
 import com.travelmate.data.repository.TripRepository
 import com.travelmate.di.appContainer
@@ -33,7 +34,7 @@ import kotlinx.coroutines.launch
 data class DailyItineraryUiState(
     val loading: Boolean = true,
     val notFound: Boolean = false,
-    val error: String? = null,
+    val error: UiText? = null,
     val trip: Trip? = null,
     val destination: Destination? = null,
     val placesById: Map<String, Place> = emptyMap(),
@@ -63,7 +64,7 @@ sealed interface DailyItineraryEvent {
 }
 
 sealed interface DailyItineraryEffect {
-    data class ShowMessage(val text: String) : DailyItineraryEffect
+    data class ShowMessage(val text: UiText) : DailyItineraryEffect
     data object TripDeleted : DailyItineraryEffect
 }
 

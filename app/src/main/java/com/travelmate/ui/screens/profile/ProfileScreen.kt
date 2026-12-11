@@ -26,13 +26,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.travelmate.R
 import com.travelmate.domain.model.User
 import com.travelmate.ui.components.Avatar
 import com.travelmate.ui.components.GlassCard
 import com.travelmate.ui.components.TMTopBar
+import com.travelmate.ui.components.readableWidth
 import com.travelmate.ui.theme.AmbientBackground
 import com.travelmate.ui.theme.NumberStyle
 import com.travelmate.ui.theme.Spacing
@@ -42,41 +45,26 @@ import com.travelmate.ui.theme.TravelMateTheme
 
 /** Route: profile (bottom bar tab). Name, email, trip and saved counts, and log out with a confirmation. */
 @Composable
-fun ProfileScreen(
+fun ProfileRoute(
     contentPadding: PaddingValues,
     viewModel: ProfileViewModel = viewModel(factory = ProfileViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    ProfileContent(state = state, contentPadding = contentPadding, onEvent = viewModel::onEvent)
-
-    if (state.showLogoutConfirm) {
-        AlertDialog(
-            onDismissRequest = { viewModel.onEvent(ProfileEvent.LogoutDismissed) },
-            containerColor = TravelMateTheme.colors.surface,
-            title = { Text("Log out of TravelMate?", style = MaterialTheme.typography.headlineSmall) },
-            confirmButton = {
-                TextButton(onClick = { viewModel.onEvent(ProfileEvent.LogoutConfirmed) }) {
-                    Text("Log out", color = TravelMateTheme.colors.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { viewModel.onEvent(ProfileEvent.LogoutDismissed) }) { Text("Cancel") }
-            },
-        )
-    }
+    ProfileScreen(state = state, contentPadding = contentPadding, onEvent = viewModel::onEvent)
 }
 
 @Composable
-fun ProfileContent(state: ProfileUiState, contentPadding: PaddingValues, onEvent: (ProfileEvent) -> Unit) {
+fun ProfileScreen(state: ProfileUiState, contentPadding: PaddingValues, onEvent: (ProfileEvent) -> Unit) {
     val colors = TravelMateTheme.colors
     AmbientBackground {
         Column(Modifier.fillMaxSize()) {
-            TMTopBar(title = "Profile")
+            TMTopBar(title = stringResource(R.string.profile_title))
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
+                    .readableWidth()
                     .padding(horizontal = Spacing.gutter)
                     .padding(bottom = contentPadding.calculateBottomPadding() + Spacing.lg),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -89,8 +77,8 @@ fun ProfileContent(state: ProfileUiState, contentPadding: PaddingValues, onEvent
                 Text(state.user?.email.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
                 Spacer(Modifier.height(Spacing.md))
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                    StatTile(label = "Trips", value = state.tripsCount, modifier = Modifier.weight(1f))
-                    StatTile(label = "Saved", value = state.savedCount, modifier = Modifier.weight(1f))
+                    StatTile(label = stringResource(R.string.profile_trips), value = state.tripsCount, modifier = Modifier.weight(1f))
+                    StatTile(label = stringResource(R.string.profile_saved), value = state.savedCount, modifier = Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(Spacing.lg))
                 OutlinedButton(
@@ -102,10 +90,26 @@ fun ProfileContent(state: ProfileUiState, contentPadding: PaddingValues, onEvent
                 ) {
                     Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null)
                     Spacer(Modifier.width(Spacing.sm))
-                    Text("Log out", style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.profile_logout), style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
+    }
+
+    if (state.showLogoutConfirm) {
+        AlertDialog(
+            onDismissRequest = { onEvent(ProfileEvent.LogoutDismissed) },
+            containerColor = TravelMateTheme.colors.surface,
+            title = { Text(stringResource(R.string.profile_logout_title), style = MaterialTheme.typography.headlineSmall) },
+            confirmButton = {
+                TextButton(onClick = { onEvent(ProfileEvent.LogoutConfirmed) }) {
+                    Text(stringResource(R.string.profile_logout), color = TravelMateTheme.colors.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { onEvent(ProfileEvent.LogoutDismissed) }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
     }
 }
 
@@ -122,7 +126,7 @@ private fun StatTile(label: String, value: Int?, modifier: Modifier = Modifier) 
 @ThemePreviews
 @Composable
 private fun ProfilePreview() = TravelMateTheme {
-    ProfileContent(
+    ProfileScreen(
         state = ProfileUiState(user = User("sample", "SAMPLE User", "sample@example.com"), tripsCount = 3, savedCount = 5),
         contentPadding = PaddingValues(),
         onEvent = {},
@@ -132,5 +136,5 @@ private fun ProfilePreview() = TravelMateTheme {
 @ThemePreviews
 @Composable
 private fun ProfileLoadingPreview() = TravelMateTheme {
-    ProfileContent(state = ProfileUiState(user = User("sample", "SAMPLE User", "sample@example.com")), contentPadding = PaddingValues(), onEvent = {})
+    ProfileScreen(state = ProfileUiState(user = User("sample", "SAMPLE User", "sample@example.com")), contentPadding = PaddingValues(), onEvent = {})
 }

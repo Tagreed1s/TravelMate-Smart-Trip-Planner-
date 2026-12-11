@@ -6,15 +6,20 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -26,17 +31,23 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.travelmate.R
 import com.travelmate.core.Formatters
+import com.travelmate.core.asString
 import com.travelmate.domain.model.Destination
 import com.travelmate.ui.components.EmptyState
+import com.travelmate.ui.components.GlassIconButton
 import com.travelmate.ui.components.TMPrimaryButton
 import com.travelmate.ui.components.TMSecondaryButton
 import com.travelmate.ui.components.TMTopBar
@@ -45,17 +56,32 @@ import com.travelmate.ui.theme.Spacing
 import com.travelmate.ui.theme.TravelMateTheme
 
 /**
- * Route:destination/{destinationId}. Gallery, rating, stats, About, filterable Highlights and Tips,
+ * Route: destination/{destinationId}. Gallery, rating, stats, About, filterable Highlights and Tips,
  * with Save and Plan a trip pinned at the bottom (as in the Milestone 2 design).
  */
 @Composable
-fun DestinationDetailsScreen(
+fun DestinationDetailsRoute(
     onBack: () -> Unit,
     onPlanTrip: (String) -> Unit,
     viewModel: DestinationDetailsViewModel = viewModel(factory = DestinationDetailsViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    DestinationDetailsScreen(
+        state = state,
+        onEvent = viewModel::onEvent,
+        onBack = onBack,
+        onPlanTrip = onPlanTrip,
+    )
+}
 
+/** Stateless: loading, error, not found, or the details with the place sheet on top. */
+@Composable
+fun DestinationDetailsScreen(
+    state: DestinationDetailsUiState,
+    onEvent: (DestinationDetailsEvent) -> Unit,
+    onBack: () -> Unit,
+    onPlanTrip: (String) -> Unit,
+) {
     AmbientBackground {
         val destination = state.destination
         when {
@@ -64,21 +90,25 @@ fun DestinationDetailsScreen(
                 modifier = Modifier.align(Alignment.Center),
             )
             state.error != null -> MessageWithBack(onBack) {
-                EmptyState(icon = Icons.Rounded.CloudOff, title = "Could not load this destination", message = state.error)
+                EmptyState(
+                    icon = Icons.Rounded.CloudOff,
+                    title = stringResource(R.string.destination_error_title),
+                    message = state.error?.asString(),
+                )
             }
             state.notFound || destination == null -> MessageWithBack(onBack) {
                 EmptyState(
                     icon = Icons.Rounded.SearchOff,
-                    title = "Not found",
-                    message = "This destination is no longer available.",
-                    actionLabel = "Back to Explore",
+                    title = stringResource(R.string.destination_not_found),
+                    message = stringResource(R.string.destination_not_found_message),
+                    actionLabel = stringResource(R.string.destination_back_to_explore),
                     onAction = onBack,
                 )
             }
             else -> DestinationDetailsContent(
                 state = state,
                 destination = destination,
-                onEvent = viewModel::onEvent,
+                onEvent = onEvent,
                 onBack = onBack,
                 onPlanTrip = { onPlanTrip(destination.id) },
             )
@@ -89,14 +119,14 @@ fun DestinationDetailsScreen(
         PlaceSheet(
             place = place,
             isFavorite = place.id in state.favoritePlaceIds,
-            onToggleFavorite = { viewModel.onEvent(DestinationDetailsEvent.TogglePlaceFavorite(place)) },
-            onDismiss = { viewModel.onEvent(DestinationDetailsEvent.PlaceSelected(null)) },
+            onToggleFavorite = { onEvent(DestinationDetailsEvent.TogglePlaceFavorite(place)) },
+            onDismiss = { onEvent(DestinationDetailsEvent.PlaceSelected(null)) },
         )
     }
 }
 
 @Composable
-fun DestinationDetailsContent(
+private fun DestinationDetailsContent(
     state: DestinationDetailsUiState,
     destination: Destination,
     onEvent: (DestinationDetailsEvent) -> Unit,
@@ -104,16 +134,18 @@ fun DestinationDetailsContent(
     onPlanTrip: () -> Unit,
 ) {
     val colors = TravelMateTheme.colors
+    val scrollState = rememberScrollState()
+    val scrolled by remember { derivedStateOf { scrollState.value > 0 } }
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(scrollState),
             verticalArrangement = Arrangement.spacedBy(Spacing.section),
         ) {
             DestinationHero(
                 destination = destination,
-                onBack = onBack,
+                onBack = null,
                 isFavorite = state.isFavorite,
                 onToggleFavorite = { onEvent(DestinationDetailsEvent.ToggleFavorite) },
             )
@@ -142,6 +174,26 @@ fun DestinationDetailsContent(
             // Room for the pinned buttons.
             Spacer(Modifier.navigationBarsPadding().height(56.dp + Spacing.xxl))
         }
+        // Once the page is scrolled, a background behind the status bar keeps the text from running under the clock.
+        if (scrolled) {
+            Box(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .windowInsetsTopHeight(WindowInsets.statusBars)
+                    .background(colors.bgTop),
+            )
+        }
+        // Pinned over the photo so Back stays reachable while the page is scrolled (it used to scroll away).
+        GlassIconButton(
+            icon = Icons.AutoMirrored.Rounded.ArrowBack,
+            contentDescription = stringResource(R.string.action_back),
+            onClick = onBack,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .statusBarsPadding()
+                .padding(Spacing.sm),
+        )
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -153,11 +205,15 @@ fun DestinationDetailsContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TMSecondaryButton(
-                text = if (state.isFavorite) "Saved" else "Save",
+                text = stringResource(if (state.isFavorite) R.string.action_saved else R.string.action_save_item),
                 onClick = { onEvent(DestinationDetailsEvent.ToggleFavorite) },
                 icon = if (state.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
             )
-            TMPrimaryButton(text = "Plan a trip", onClick = onPlanTrip, modifier = Modifier.weight(1f))
+            TMPrimaryButton(
+                text = stringResource(R.string.destination_plan_trip),
+                onClick = onPlanTrip,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
@@ -179,7 +235,7 @@ private fun DestinationHeader(destination: Destination, modifier: Modifier = Mod
             Text(Formatters.rating(destination.rating), style = MaterialTheme.typography.labelMedium, color = colors.textPrimary)
             if (destination.reviewCount > 0) {
                 Text(
-                    "(${Formatters.compactCount(destination.reviewCount)})",
+                    stringResource(R.string.review_count, Formatters.compactCount(destination.reviewCount)),
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.textSecondary,
                 )

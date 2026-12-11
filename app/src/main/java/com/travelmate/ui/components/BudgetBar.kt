@@ -26,8 +26,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.travelmate.R
 import com.travelmate.core.Formatters
 import com.travelmate.domain.model.BudgetLevel
 import com.travelmate.domain.model.budgetLevel
@@ -64,7 +66,7 @@ fun BudgetBar(
             .clip(TMShapes.card)
             .background(colors.surfaceGlass)
             .border(1.dp, colors.outlineGlass, TMShapes.card)
-            .clickable(role = Role.Button, onClickLabel = "Show cost breakdown", onClick = onClick),
+            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.cd_show_cost_breakdown), onClick = onClick),
     ) {
         Row(
             modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = Spacing.lg),
@@ -73,7 +75,7 @@ fun BudgetBar(
         ) {
             Column(Modifier.weight(1f)) {
                 Text(Formatters.money(animatedTotal), style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
-                Text("of ${Formatters.money(budgetSar)}", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                Text(stringResource(R.string.budget_of, Formatters.money(budgetSar)), style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
             }
             Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = null, tint = colors.textSecondary)
         }

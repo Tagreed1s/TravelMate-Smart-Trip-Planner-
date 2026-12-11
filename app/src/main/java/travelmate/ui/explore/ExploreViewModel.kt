@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.travelmate.core.ErrorMessages
+import com.travelmate.core.UiText
 import com.travelmate.data.repository.AuthRepository
 import com.travelmate.data.repository.CatalogRepository
 import com.travelmate.data.repository.FavoriteRepository
@@ -23,10 +24,10 @@ data class ExploreUiState(
     val query: String = "",
     val all: List<Destination> = emptyList(),
     val filtered: List<Destination> = emptyList(),
-    /**Ids of the destinations the user saved (filled hearts). */
+    /** Ids of the destinations the user saved (filled hearts). */
     val favoriteIds: Set<String> = emptySet(),
     val loading: Boolean = true,
-    val error: String? = null,
+    val error: UiText? = null,
     val user: User? = null,
 )
 

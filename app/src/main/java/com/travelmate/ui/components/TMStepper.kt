@@ -26,8 +26,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.travelmate.R
 import com.travelmate.ui.theme.NumberStyle
 import com.travelmate.ui.theme.PreviewSurface
 import com.travelmate.ui.theme.TMShapes
@@ -56,7 +58,7 @@ fun TMStepper(
     ) {
         RepeatingIconButton(
             icon = Icons.Rounded.Remove,
-            contentDescription = "Decrease $valueLabel".trim(),
+            contentDescription = stringResource(R.string.cd_decrease, valueLabel).trim(),
             enabled = value > range.first,
             onClick = { onValueChange((value - 1).coerceIn(range)) },
         )
@@ -69,7 +71,7 @@ fun TMStepper(
         )
         RepeatingIconButton(
             icon = Icons.Rounded.Add,
-            contentDescription = "Increase $valueLabel".trim(),
+            contentDescription = stringResource(R.string.cd_increase, valueLabel).trim(),
             enabled = value < range.last,
             onClick = { onValueChange((value + 1).coerceIn(range)) },
         )
