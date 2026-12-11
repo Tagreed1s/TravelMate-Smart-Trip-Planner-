@@ -9,6 +9,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.res.stringResource
+import com.travelmate.R
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -37,9 +39,9 @@ fun StartDatePickerDialog(
         confirmButton = {
             TextButton(
                 onClick = { pickerState.selectedDateMillis?.let { onConfirm(it.toLocalDate()) } ?: onDismiss() },
-            ) { Text("OK") }
+            ) { Text(stringResource(R.string.action_ok)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     ) {
         DatePicker(state = pickerState)
     }

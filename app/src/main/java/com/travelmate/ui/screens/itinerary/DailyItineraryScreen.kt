@@ -15,8 +15,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CloudOff
@@ -47,11 +49,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.travelmate.R
 import com.travelmate.core.Formatters
+import com.travelmate.core.asString
 import com.travelmate.domain.model.Trip
 import com.travelmate.ui.components.BudgetBar
 import com.travelmate.ui.components.DayPills
@@ -60,7 +68,9 @@ import com.travelmate.ui.components.TMPrimaryButton
 import com.travelmate.ui.components.TMSecondaryButton
 import com.travelmate.ui.components.TMTextField
 import com.travelmate.ui.components.TMTopBar
-import com.travelmate.ui.screens.addactivity.AddActivitySheet
+import com.travelmate.ui.components.dotJoin
+import com.travelmate.ui.components.readableWidth
+import com.travelmate.ui.screens.addactivity.AddActivityRoute
 import com.travelmate.ui.theme.AmbientBackground
 import com.travelmate.ui.theme.NumberStyle
 import com.travelmate.ui.theme.Spacing
@@ -71,25 +81,55 @@ import com.travelmate.ui.theme.TravelMateTheme
  * Add activity, the budget bar, and the View map and Cost summary buttons from the Milestone 2 design.
  */
 @Composable
-fun DailyItineraryScreen(
+fun DailyItineraryRoute(
     onBack: () -> Unit,
-    onOpenMap: (String) -> Unit,
+    onOpenMap: (tripId: String, day: Int) -> Unit,
     onOpenCostSummary: (String) -> Unit,
     viewModel: DailyItineraryViewModel = viewModel(factory = DailyItineraryViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val currentOnBack by rememberUpdatedState(onBack)
+    val context = LocalContext.current
 
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
-                is DailyItineraryEffect.ShowMessage -> snackbarHostState.showSnackbar(effect.text)
+                is DailyItineraryEffect.ShowMessage -> snackbarHostState.showSnackbar(effect.text.asString(context))
                 DailyItineraryEffect.TripDeleted -> currentOnBack()
             }
         }
     }
 
+    DailyItineraryScreen(
+        state = state,
+        onEvent = viewModel::onEvent,
+        onBack = onBack,
+        onOpenMap = onOpenMap,
+        onOpenCostSummary = onOpenCostSummary,
+        snackbarHostState = snackbarHostState,
+        // Add Activity has its own ViewModel, so the Route creates it and the Screen only decides when to show it.
+        addActivitySheet = { tripId, day ->
+            AddActivityRoute(
+                tripId = tripId,
+                day = day,
+                onDismiss = { viewModel.onEvent(DailyItineraryEvent.AddActivityDismissed) },
+            )
+        },
+    )
+}
+
+/** Stateless: loading, error, not found, or the itinerary, plus its sheet and dialogs. */
+@Composable
+fun DailyItineraryScreen(
+    state: DailyItineraryUiState,
+    onEvent: (DailyItineraryEvent) -> Unit,
+    onBack: () -> Unit,
+    onOpenMap: (tripId: String, day: Int) -> Unit,
+    onOpenCostSummary: (String) -> Unit,
+    snackbarHostState: SnackbarHostState,
+    addActivitySheet: @Composable (tripId: String, day: Int) -> Unit = { _, _ -> },
+) {
     AmbientBackground {
         val trip = state.trip
         when {
@@ -98,23 +138,27 @@ fun DailyItineraryScreen(
                 modifier = Modifier.align(Alignment.Center),
             )
             state.error != null -> MessageWithBack(onBack) {
-                EmptyState(icon = Icons.Rounded.CloudOff, title = "Could not load this trip", message = state.error)
+                EmptyState(
+                    icon = Icons.Rounded.CloudOff,
+                    title = stringResource(R.string.could_not_load_trip),
+                    message = state.error?.asString(),
+                )
             }
             state.notFound || trip == null -> MessageWithBack(onBack) {
                 EmptyState(
                     icon = Icons.Rounded.SearchOff,
-                    title = "Trip not found",
-                    message = "This trip no longer exists.",
-                    actionLabel = "Go back",
+                    title = stringResource(R.string.trip_not_found),
+                    message = stringResource(R.string.itinerary_not_found_message),
+                    actionLabel = stringResource(R.string.action_go_back),
                     onAction = onBack,
                 )
             }
             else -> DailyItineraryContent(
                 state = state,
                 trip = trip,
-                onEvent = viewModel::onEvent,
+                onEvent = onEvent,
                 onBack = onBack,
-                onOpenMap = { onOpenMap(trip.id) },
+                onOpenMap = { onOpenMap(trip.id, state.selectedDay) },
                 onOpenCostSummary = { onOpenCostSummary(trip.id) },
                 snackbarHostState = snackbarHostState,
             )
@@ -123,39 +167,37 @@ fun DailyItineraryScreen(
 
     val trip = state.trip
     if (state.showAddActivity && trip != null) {
-        AddActivitySheet(
-            tripId = trip.id,
-            day = state.selectedDay,
-            onDismiss = { viewModel.onEvent(DailyItineraryEvent.AddActivityDismissed) },
-        )
+        addActivitySheet(trip.id, state.selectedDay)
     }
     if (state.showRenameDialog && trip != null) {
         RenameTripDialog(
             initialName = trip.name,
-            onDismiss = { viewModel.onEvent(DailyItineraryEvent.RenameDismissed) },
-            onConfirm = { viewModel.onEvent(DailyItineraryEvent.RenameConfirmed(it)) },
+            onDismiss = { onEvent(DailyItineraryEvent.RenameDismissed) },
+            onConfirm = { onEvent(DailyItineraryEvent.RenameConfirmed(it)) },
         )
     }
     if (state.showDeleteConfirm) {
         AlertDialog(
-            onDismissRequest = { viewModel.onEvent(DailyItineraryEvent.DeleteDismissed) },
+            onDismissRequest = { onEvent(DailyItineraryEvent.DeleteDismissed) },
             containerColor = TravelMateTheme.colors.surface,
-            title = { Text("Delete this trip?", style = MaterialTheme.typography.headlineSmall) },
-            text = { Text("The plan and its expenses will be removed from all your devices.") },
+            title = { Text(stringResource(R.string.itinerary_delete_title), style = MaterialTheme.typography.headlineSmall) },
+            text = { Text(stringResource(R.string.trip_delete_message)) },
             confirmButton = {
-                TextButton(onClick = { viewModel.onEvent(DailyItineraryEvent.DeleteConfirmed) }) {
-                    Text("Delete", color = TravelMateTheme.colors.error)
+                TextButton(onClick = { onEvent(DailyItineraryEvent.DeleteConfirmed) }) {
+                    Text(stringResource(R.string.action_delete), color = TravelMateTheme.colors.error)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { viewModel.onEvent(DailyItineraryEvent.DeleteDismissed) }) { Text("Cancel") }
+                TextButton(onClick = { onEvent(DailyItineraryEvent.DeleteDismissed) }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
             },
         )
     }
 }
 
 @Composable
-fun DailyItineraryContent(
+private fun DailyItineraryContent(
     state: DailyItineraryUiState,
     trip: Trip,
     onEvent: (DailyItineraryEvent) -> Unit,
@@ -164,14 +206,27 @@ fun DailyItineraryContent(
     onOpenCostSummary: () -> Unit,
     snackbarHostState: SnackbarHostState,
 ) {
+    // In landscape on a phone the pinned budget bar and buttons left room for only one item, so on a short
+    // screen they move to the end of the list instead of being pinned.
+    val shortScreen = LocalConfiguration.current.screenHeightDp < SHORT_SCREEN_DP
+    val actions: @Composable () -> Unit = {
+        ItineraryActions(
+            totalSar = state.cost?.totalSar ?: trip.totalCostSar,
+            budgetSar = trip.budgetSar,
+            onOpenMap = onOpenMap,
+            onOpenCostSummary = onOpenCostSummary,
+        )
+    }
     Scaffold(
         containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0),
         topBar = {
             TMTopBar(
                 title = trip.name,
-                subtitle = "${Formatters.dateRange(trip.startDate, trip.endDate)} · " +
-                        "${trip.travelers} traveler${if (trip.travelers == 1) "" else "s"}",
+                subtitle = dotJoin(
+                    Formatters.dateRange(trip.startDate, trip.endDate),
+                    pluralStringResource(R.plurals.travelers_count, trip.travelers, trip.travelers),
+                ),
                 onBack = onBack,
                 actions = {
                     TripMenu(
@@ -182,31 +237,17 @@ fun DailyItineraryContent(
             )
         },
         bottomBar = {
-            Column(
-                modifier = Modifier
-                    .navigationBarsPadding()
-                    .padding(horizontal = Spacing.gutter, vertical = Spacing.sm),
-                verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-            ) {
-                BudgetBar(
-                    totalSar = state.cost?.totalSar ?: trip.totalCostSar,
-                    budgetSar = trip.budgetSar,
-                    onClick = onOpenCostSummary,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                    TMSecondaryButton(
-                        text = "View map",
-                        onClick = onOpenMap,
-                        icon = Icons.Rounded.Map,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TMPrimaryButton(text = "Cost summary", onClick = onOpenCostSummary, modifier = Modifier.weight(1f))
-                }
+            if (!shortScreen) {
+                Box(
+                    Modifier
+                        .navigationBarsPadding()
+                        .padding(horizontal = Spacing.gutter, vertical = Spacing.sm),
+                ) { actions() }
             }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+        Column(Modifier.fillMaxSize().padding(padding).readableWidth()) {
             DayPills(
                 days = trip.days,
                 startDate = trip.startDate,
@@ -223,14 +264,22 @@ fun DailyItineraryContent(
                     DayHeader(trip = trip, day = day, dayCostSar = state.dayCosts[day])
                     val items = trip.itemsForDay(day)
                     if (items.isEmpty()) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Column(
+                            Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = Spacing.gutter, vertical = Spacing.sm),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(Spacing.lg),
+                        ) {
                             EmptyState(
                                 icon = Icons.Rounded.EventBusy,
-                                title = "Nothing planned for this day",
-                                message = "Add a place from this destination.",
-                                actionLabel = "Add activity",
+                                title = stringResource(R.string.itinerary_empty_day_title),
+                                message = stringResource(R.string.itinerary_empty_day_message),
+                                actionLabel = stringResource(R.string.itinerary_add_activity),
                                 onAction = { onEvent(DailyItineraryEvent.AddActivityClicked) },
                             )
+                            if (shortScreen) Box(Modifier.navigationBarsPadding()) { actions() }
                         }
                     } else {
                         DayTimeline(
@@ -239,17 +288,41 @@ fun DailyItineraryContent(
                             onRemove = { onEvent(DailyItineraryEvent.RemoveItem(it)) },
                             contentPadding = PaddingValues(horizontal = Spacing.gutter, vertical = Spacing.sm),
                             footer = {
-                                TMSecondaryButton(
-                                    text = "Add activity",
-                                    onClick = { onEvent(DailyItineraryEvent.AddActivityClicked) },
-                                    icon = Icons.Rounded.Add,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                                    TMSecondaryButton(
+                                        text = stringResource(R.string.itinerary_add_activity),
+                                        onClick = { onEvent(DailyItineraryEvent.AddActivityClicked) },
+                                        icon = Icons.Rounded.Add,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                    if (shortScreen) Box(Modifier.navigationBarsPadding()) { actions() }
+                                }
                             },
                         )
                     }
                 }
             }
+        }
+    }
+}
+
+/** Budget bar with the View map and Cost summary buttons from the Milestone 2 design. */
+@Composable
+private fun ItineraryActions(totalSar: Int, budgetSar: Int, onOpenMap: () -> Unit, onOpenCostSummary: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        BudgetBar(totalSar = totalSar, budgetSar = budgetSar, onClick = onOpenCostSummary)
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            TMSecondaryButton(
+                text = stringResource(R.string.itinerary_view_map),
+                onClick = onOpenMap,
+                icon = Icons.Rounded.Map,
+                modifier = Modifier.weight(1f),
+            )
+            TMPrimaryButton(
+                text = stringResource(R.string.itinerary_cost_summary),
+                onClick = onOpenCostSummary,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
@@ -262,7 +335,11 @@ private fun DayHeader(trip: Trip, day: Int, dayCostSar: Int?) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = "Day $day · ${Formatters.weekdayDayMonth(trip.startDate.plusDays((day - 1).toLong()))}",
+            text = stringResource(
+                R.string.itinerary_day_header,
+                day,
+                Formatters.weekdayDayMonth(trip.startDate.plusDays((day - 1).toLong())),
+            ),
             style = MaterialTheme.typography.titleMedium,
             color = colors.textPrimary,
             modifier = Modifier.weight(1f),
@@ -278,12 +355,12 @@ private fun TripMenu(onRename: () -> Unit, onDelete: () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { expanded = true }) {
-            Icon(Icons.Rounded.MoreVert, contentDescription = "Trip options", tint = TravelMateTheme.colors.textPrimary)
+            Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.cd_trip_options), tint = TravelMateTheme.colors.textPrimary)
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(text = { Text("Rename trip") }, onClick = { expanded = false; onRename() })
+            DropdownMenuItem(text = { Text(stringResource(R.string.itinerary_rename)) }, onClick = { expanded = false; onRename() })
             DropdownMenuItem(
-                text = { Text("Delete trip", color = TravelMateTheme.colors.error) },
+                text = { Text(stringResource(R.string.itinerary_delete), color = TravelMateTheme.colors.error) },
                 onClick = { expanded = false; onDelete() },
             )
         }
@@ -297,18 +374,18 @@ private fun RenameTripDialog(initialName: String, onDismiss: () -> Unit, onConfi
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = TravelMateTheme.colors.surface,
-        title = { Text("Rename trip", style = MaterialTheme.typography.headlineSmall) },
+        title = { Text(stringResource(R.string.itinerary_rename), style = MaterialTheme.typography.headlineSmall) },
         text = {
             TMTextField(
                 value = name,
                 onValueChange = { name = it.take(MAX_TRIP_NAME) },
-                label = "Trip name",
+                label = stringResource(R.string.itinerary_trip_name),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { if (canSave) onConfirm(name) }),
             )
         },
-        confirmButton = { TextButton(onClick = { onConfirm(name) }, enabled = canSave) { Text("Save") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = { onConfirm(name) }, enabled = canSave) { Text(stringResource(R.string.action_save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 
@@ -321,3 +398,6 @@ private fun MessageWithBack(onBack: () -> Unit, content: @Composable () -> Unit)
 }
 
 private const val MAX_TRIP_NAME = 60
+
+/** Below this height (a phone in landscape) the itinerary actions scroll with the list. */
+private const val SHORT_SCREEN_DP = 480

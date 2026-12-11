@@ -40,12 +40,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.travelmate.R
 import com.travelmate.core.Formatters
+import com.travelmate.core.UiText
+import com.travelmate.core.asString
 import com.travelmate.domain.model.PlaceType
 import com.travelmate.domain.usecase.PlanningRules
 import com.travelmate.domain.usecase.TripField
@@ -56,6 +62,7 @@ import com.travelmate.ui.components.TMStepper
 import com.travelmate.ui.components.TMTextField
 import com.travelmate.ui.components.TMTopBar
 import com.travelmate.ui.components.pluralLabel
+import com.travelmate.ui.components.readableWidth
 import com.travelmate.ui.theme.AmbientBackground
 import com.travelmate.ui.theme.Spacing
 import com.travelmate.ui.theme.TravelMateTheme
@@ -65,7 +72,7 @@ import com.travelmate.ui.theme.TravelMateTheme
  * 2 travelers, suggested budget), so "Create plan" works with one tap. The plan is saved automatically.
  */
 @Composable
-fun CreateTripScreen(
+fun CreateTripRoute(
     onBack: () -> Unit,
     onTripCreated: (String) -> Unit,
     viewModel: CreateTripViewModel = viewModel(factory = CreateTripViewModel.Factory),
@@ -73,21 +80,22 @@ fun CreateTripScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val currentOnTripCreated by rememberUpdatedState(onTripCreated)
+    val context = LocalContext.current
 
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
                 is CreateTripEffect.TripCreated -> currentOnTripCreated(effect.tripId)
-                is CreateTripEffect.ShowMessage -> snackbarHostState.showSnackbar(effect.text)
+                is CreateTripEffect.ShowMessage -> snackbarHostState.showSnackbar(effect.text.asString(context))
             }
         }
     }
 
-    CreateTripContent(state = state, onEvent = viewModel::onEvent, onBack = onBack, snackbarHostState = snackbarHostState)
+    CreateTripScreen(state = state, onEvent = viewModel::onEvent, onBack = onBack, snackbarHostState = snackbarHostState)
 }
 
 @Composable
-fun CreateTripContent(
+fun CreateTripScreen(
     state: CreateTripUiState,
     onEvent: (CreateTripEvent) -> Unit,
     onBack: () -> Unit,
@@ -100,8 +108,8 @@ fun CreateTripContent(
             contentWindowInsets = WindowInsets(0),
             topBar = {
                 TMTopBar(
-                    title = "Create trip",
-                    subtitle = "Tell us about your trip and we'll build your plan.",
+                    title = stringResource(R.string.create_trip_title),
+                    subtitle = stringResource(R.string.create_trip_subtitle),
                     onBack = onBack,
                 )
             },
@@ -113,7 +121,7 @@ fun CreateTripContent(
                         .padding(horizontal = Spacing.gutter, vertical = Spacing.md),
                 ) {
                     TMPrimaryButton(
-                        text = "Create plan",
+                        text = stringResource(R.string.create_trip_button),
                         onClick = {
                             focusManager.clearFocus()
                             onEvent(CreateTripEvent.Generate)
@@ -151,6 +159,7 @@ private fun CreateTripForm(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
+            .readableWidth()
             .padding(horizontal = Spacing.gutter)
             .padding(top = Spacing.sm, bottom = Spacing.xl),
         verticalArrangement = Arrangement.spacedBy(Spacing.lg),
@@ -159,17 +168,17 @@ private fun CreateTripForm(
 
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
             GlassCard(modifier = Modifier.weight(1f), onClick = { showDatePicker = true }) {
-                FieldLabel("Start")
+                FieldLabel(stringResource(R.string.field_start))
                 Text(Formatters.shortDate(state.startDate), style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
                 FieldError(state.errors[TripField.START_DATE])
             }
             GlassCard(modifier = Modifier.weight(1f)) {
-                FieldLabel("Number of days")
+                FieldLabel(stringResource(R.string.field_days))
                 TMStepper(
                     value = state.days,
                     onValueChange = { onEvent(CreateTripEvent.DaysChanged(it)) },
                     range = PlanningRules.MIN_DAYS..PlanningRules.MAX_DAYS,
-                    valueLabel = "days",
+                    valueLabel = stringResource(R.string.stepper_days),
                 )
                 FieldError(state.errors[TripField.DAYS])
             }
@@ -178,9 +187,9 @@ private fun CreateTripForm(
         GlassCard(modifier = Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    FieldLabel("Travelers")
+                    FieldLabel(stringResource(R.string.field_travelers))
                     Text(
-                        "${(state.travelers + 1) / 2} room${if (state.travelers > 2) "s" else ""}",
+                        pluralStringResource(R.plurals.rooms_count, (state.travelers + 1) / 2, (state.travelers + 1) / 2),
                         style = MaterialTheme.typography.labelMedium,
                         color = colors.textSecondary,
                     )
@@ -189,7 +198,7 @@ private fun CreateTripForm(
                     value = state.travelers,
                     onValueChange = { onEvent(CreateTripEvent.TravelersChanged(it)) },
                     range = PlanningRules.MIN_TRAVELERS..PlanningRules.MAX_TRAVELERS,
-                    valueLabel = "travelers",
+                    valueLabel = stringResource(R.string.stepper_travelers),
                 )
             }
             FieldError(state.errors[TripField.TRAVELERS])
@@ -199,9 +208,9 @@ private fun CreateTripForm(
             TMTextField(
                 value = state.budgetText,
                 onValueChange = { onEvent(CreateTripEvent.BudgetChanged(it)) },
-                label = "Budget (SAR)",
+                label = stringResource(R.string.field_budget),
                 leadingIcon = Icons.Rounded.Payments,
-                error = state.errors[TripField.BUDGET],
+                error = state.errors[TripField.BUDGET]?.asString(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
             )
@@ -209,7 +218,7 @@ private fun CreateTripForm(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Text("What do you like?", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
+            Text(stringResource(R.string.field_interests), style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 PlaceType.entries.forEach { type ->
                     TMChip(
@@ -243,8 +252,12 @@ private fun DestinationField(state: CreateTripUiState, onEvent: (CreateTripEvent
     GlassCard(modifier = Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                FieldLabel("Destination")
-                Text(state.destination?.name ?: "Choose a destination", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
+                FieldLabel(stringResource(R.string.field_destination))
+                Text(
+                    state.destination?.name ?: stringResource(R.string.trip_error_destination),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.textPrimary,
+                )
                 state.destination?.country?.let {
                     Text(it, style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                 }
@@ -252,7 +265,7 @@ private fun DestinationField(state: CreateTripUiState, onEvent: (CreateTripEvent
             }
             Box {
                 TextButton(onClick = { expanded = true }, enabled = state.destinations.isNotEmpty()) {
-                    Text("Change", color = colors.secondary)
+                    Text(stringResource(R.string.action_change), color = colors.secondary)
                 }
                 DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                     state.destinations.forEach { destination ->
@@ -276,18 +289,18 @@ private fun BudgetHints(state: CreateTripUiState, onUse: () -> Unit) {
     val suggested = state.suggestedBudgetSar ?: return
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            "Suggested: ${Formatters.money(suggested)}",
+            stringResource(R.string.budget_suggested, Formatters.money(suggested)),
             style = MaterialTheme.typography.labelMedium,
             color = colors.textSecondary,
             modifier = Modifier.weight(1f),
         )
         if (state.budgetText != suggested.toString()) {
-            TextButton(onClick = onUse) { Text("Use", color = colors.secondary) }
+            TextButton(onClick = onUse) { Text(stringResource(R.string.action_use), color = colors.secondary) }
         }
     }
     state.fixedCostSar?.let {
         Text(
-            "Stay and transport: ${Formatters.money(it)}",
+            stringResource(R.string.budget_fixed_cost, Formatters.money(it)),
             style = MaterialTheme.typography.labelSmall,
             color = colors.textSecondary,
         )
@@ -301,7 +314,7 @@ private fun FieldLabel(text: String) {
 }
 
 @Composable
-private fun FieldError(text: String?) {
+private fun FieldError(text: UiText?) {
     if (text == null) return
-    Text(text, style = MaterialTheme.typography.labelSmall, color = TravelMateTheme.colors.error)
+    Text(text.asString(), style = MaterialTheme.typography.labelSmall, color = TravelMateTheme.colors.error)
 }

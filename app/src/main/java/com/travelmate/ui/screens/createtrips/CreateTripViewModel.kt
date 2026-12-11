@@ -5,8 +5,11 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.travelmate.R
 import com.travelmate.core.ErrorMessages
 import com.travelmate.core.Formatters
+import com.travelmate.core.UiText
+import com.travelmate.core.uiText
 import com.travelmate.data.repository.CatalogRepository
 import com.travelmate.data.repository.TripRepository
 import com.travelmate.di.appContainer
@@ -18,10 +21,13 @@ import com.travelmate.domain.model.TripRequest
 import com.travelmate.domain.usecase.CalculateTripCostUseCase
 import com.travelmate.domain.usecase.GenerateItineraryUseCase
 import com.travelmate.domain.usecase.GenerationResult
+import com.travelmate.domain.usecase.PlanningRules
 import com.travelmate.domain.usecase.SuggestBudgetUseCase
 import com.travelmate.domain.usecase.TripField
 import com.travelmate.domain.usecase.ValidateTripInputUseCase
 import com.travelmate.ui.navigation.NavArgs
+import java.time.LocalDate
+import java.util.UUID
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,8 +38,6 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.util.UUID
 
 data class CreateTripUiState(
     val destinationId: String,
@@ -51,7 +55,7 @@ data class CreateTripUiState(
     val suggestedBudgetSar: Int? = null,
     /** Stay + transport for the current days and travelers. */
     val fixedCostSar: Int? = null,
-    val errors: Map<TripField, String> = emptyMap(),
+    val errors: Map<TripField, UiText> = emptyMap(),
     val submitted: Boolean = false,
     val generating: Boolean = false,
 ) {
@@ -78,7 +82,7 @@ sealed interface CreateTripEvent {
 
 sealed interface CreateTripEffect {
     data class TripCreated(val tripId: String) : CreateTripEffect
-    data class ShowMessage(val text: String) : CreateTripEffect
+    data class ShowMessage(val text: UiText) : CreateTripEffect
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -167,7 +171,7 @@ class CreateTripViewModel(
                 )
             }
             if (withSuggestion.submitted) {
-                withSuggestion.copy(errors = validateTripInput(withSuggestion.toRequest(), today()))
+                withSuggestion.copy(errors = messagesFor(validateTripInput(withSuggestion.toRequest(), today())))
             } else {
                 withSuggestion
             }
@@ -178,7 +182,7 @@ class CreateTripViewModel(
         val current = _state.value
         if (current.generating || !current.placesLoaded) return
         val request = current.toRequest()
-        val errors = validateTripInput(request, today())
+        val errors = messagesFor(validateTripInput(request, today()))
         _state.update { it.copy(submitted = true, errors = errors) }
         if (errors.isNotEmpty()) return
         val destination = current.destination ?: return
@@ -186,8 +190,8 @@ class CreateTripViewModel(
         when (val result = generateItinerary(destination, current.places, request) { UUID.randomUUID().toString() }) {
             is GenerationResult.BudgetTooLow -> _state.update {
                 it.copy(
-                    errors = it.errors + (TripField.BUDGET to
-                            "Too low for stay and transport. Minimum ${Formatters.money(result.minimumSar)}."),
+                    errors = it.errors +
+                            (TripField.BUDGET to uiText(R.string.trip_error_budget_too_low, Formatters.money(result.minimumSar))),
                 )
             }
             is GenerationResult.Success -> save(destination, request, result)
@@ -220,6 +224,18 @@ class CreateTripViewModel(
             saved
                 .onSuccess { tripId -> _effects.send(CreateTripEffect.TripCreated(tripId)) }
                 .onFailure { t -> _effects.send(CreateTripEffect.ShowMessage(ErrorMessages.userMessage(t))) }
+        }
+    }
+
+    /** The message shown under each field that is not valid. */
+    private fun messagesFor(fields: Set<TripField>): Map<TripField, UiText> = fields.associateWith { field ->
+        when (field) {
+            TripField.DESTINATION -> uiText(R.string.trip_error_destination)
+            TripField.START_DATE -> uiText(R.string.trip_error_start_date)
+            TripField.DAYS -> uiText(R.string.trip_error_days, PlanningRules.MIN_DAYS, PlanningRules.MAX_DAYS)
+            TripField.TRAVELERS -> uiText(R.string.trip_error_travelers, PlanningRules.MIN_TRAVELERS, PlanningRules.MAX_TRAVELERS)
+            TripField.BUDGET -> uiText(R.string.trip_error_budget)
+            TripField.INTERESTS -> uiText(R.string.trip_error_interests)
         }
     }
 
