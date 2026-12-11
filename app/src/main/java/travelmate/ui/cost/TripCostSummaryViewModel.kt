@@ -6,8 +6,11 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.travelmate.R
 import com.travelmate.core.ErrorMessages
 import com.travelmate.core.Formatters
+import com.travelmate.core.UiText
+import com.travelmate.core.uiText
 import com.travelmate.data.repository.CatalogRepository
 import com.travelmate.data.repository.TripRepository
 import com.travelmate.di.appContainer
@@ -17,7 +20,6 @@ import com.travelmate.domain.model.ExpenseCategory
 import com.travelmate.domain.model.Trip
 import com.travelmate.domain.model.TripCost
 import com.travelmate.domain.usecase.CalculateTripCostUseCase
-import com.travelmate.ui.components.label
 import com.travelmate.ui.navigation.NavArgs
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,23 +46,25 @@ data class ExpenseForm(
     val title: String = "",
     val amountText: String = "",
     val createdAt: Long = 0,
-    val errors: Map<ExpenseField, String> = emptyMap(),
+    val errors: Map<ExpenseField, UiText> = emptyMap(),
 )
+
+/** Numbers behind "SAR 900 x 2 nights x 1 room"; the screen builds the text from strings.xml. */
+data class StayNote(val pricePerNightSar: Int, val nights: Int, val rooms: Int)
 
 data class TripCostSummaryUiState(
     val loading: Boolean = true,
     val notFound: Boolean = false,
-    val error: String? = null,
+    val error: UiText? = null,
     val trip: Trip? = null,
     val destination: Destination? = null,
     val cost: TripCost? = null,
     val lines: List<CostLine> = emptyList(),
-    /** "SAR 900 x 2 nights x 1 room". */
-    val stayNote: String? = null,
+    val stayNote: StayNote? = null,
     val showEditExpenses: Boolean = false,
     val form: ExpenseForm = ExpenseForm(),
     val saving: Boolean = false,
-    val message: String? = null,
+    val message: UiText? = null,
 )
 
 sealed interface TripCostSummaryEvent {
@@ -146,8 +150,8 @@ class TripCostSummaryViewModel(
         val destination = current.destination ?: return
         val form = current.form
         val amount = form.amountText.toIntOrNull()
-        val errors = buildMap<ExpenseField, String> {
-            if (amount == null || amount <= 0) put(ExpenseField.AMOUNT, "Enter an amount in SAR")
+        val errors = buildMap<ExpenseField, UiText> {
+            if (amount == null || amount <= 0) put(ExpenseField.AMOUNT, uiText(R.string.error_amount))
         }
         if (errors.isNotEmpty()) {
             _state.update { it.copy(form = form.copy(errors = errors)) }
@@ -156,8 +160,8 @@ class TripCostSummaryViewModel(
         val expense = Expense(
             id = form.id,
             category = form.category,
-            // A blank title falls back to the category name, for example "Flights".
-            title = form.title.trim().ifEmpty { form.category.label },
+            // A blank title stays blank; the screens then show the category name, for example "Flights".
+            title = form.title.trim(),
             amountSar = requireNotNull(amount),
             createdAt = form.createdAt,
         )
@@ -209,8 +213,7 @@ class TripCostSummaryViewModel(
             destination = destination,
             cost = cost,
             lines = lines,
-            stayNote = "${Formatters.money(destination.accommodationPerNightSar)} x " +
-                    "$nights night${if (nights == 1) "" else "s"} x $rooms room${if (rooms == 1) "" else "s"}",
+            stayNote = StayNote(destination.accommodationPerNightSar, nights, rooms),
         )
     }
 
@@ -226,4 +229,3 @@ class TripCostSummaryViewModel(
         }
     }
 }
-

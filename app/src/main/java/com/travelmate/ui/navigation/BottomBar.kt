@@ -1,5 +1,6 @@
 package com.travelmate.ui.navigation
 
+import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Person
@@ -12,17 +13,20 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.travelmate.R
 import com.travelmate.ui.theme.PreviewSurface
 import com.travelmate.ui.theme.ThemePreviews
 import com.travelmate.ui.theme.TravelMateTheme
 
 /** The three bottom bar tabs (instructor's change request: Explore, Saved, Profile). */
-enum class TopLevelTab(val screen: Screen, val label: String, val icon: ImageVector) {
-    EXPLORE(Screen.Explore, "Explore", Icons.Rounded.TravelExplore),
-    SAVED(Screen.Saved, "Saved", Icons.Rounded.Bookmark),
-    PROFILE(Screen.Profile, "Profile", Icons.Rounded.Person),
+enum class TopLevelTab(val screen: Screen, @StringRes val labelRes: Int, val icon: ImageVector) {
+    EXPLORE(Screen.Explore, R.string.tab_explore, Icons.Rounded.TravelExplore),
+    SAVED(Screen.Saved, R.string.tab_saved, Icons.Rounded.Bookmark),
+    PROFILE(Screen.Profile, R.string.tab_profile, Icons.Rounded.Person),
 }
 
 /** Glass bottom bar with the three tabs. */
@@ -35,7 +39,7 @@ fun BottomBar(
     val colors = TravelMateTheme.colors
     NavigationBar(
         modifier = modifier,
-        containerColor = colors.surfaceGlass,
+        containerColor = colors.surfaceGlass.compositeOver(colors.surface),
         contentColor = colors.textSecondary,
         tonalElevation = 0.dp,
     ) {
@@ -44,7 +48,7 @@ fun BottomBar(
                 selected = tab == selectedTab,
                 onClick = { onSelect(tab) },
                 icon = { Icon(tab.icon, contentDescription = null) },
-                label = { Text(tab.label, style = MaterialTheme.typography.labelMedium) },
+                label = { Text(stringResource(tab.labelRes), style = MaterialTheme.typography.labelMedium) },
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = colors.primary,
                     selectedTextColor = colors.primary,

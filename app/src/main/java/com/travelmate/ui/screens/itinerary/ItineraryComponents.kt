@@ -23,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import com.travelmate.R
 import com.travelmate.domain.model.ItineraryItem
 import com.travelmate.domain.model.Place
 import com.travelmate.ui.components.TimelineItem
@@ -54,7 +56,7 @@ fun DayTimeline(
                 TimelineItem(
                     startMin = item.startMin,
                     endMin = item.endMin,
-                    name = place?.name ?: "Place no longer in the catalog",
+                    name = place?.name ?: stringResource(R.string.place_missing),
                     type = item.type,
                     priceSar = item.priceSar,
                     imageUrl = place?.imageUrl.orEmpty(),
@@ -85,6 +87,9 @@ private fun SwipeToRemove(
         modifier = modifier,
         enableDismissFromStartToEnd = false,
         backgroundContent = {
+            // Only drawn while the row is being swiped. Before, it was always drawn and its red tint
+            // showed through the see-through cards.
+            if (state.dismissDirection != SwipeToDismissBoxValue.EndToStart) return@SwipeToDismissBox
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -94,7 +99,7 @@ private fun SwipeToRemove(
                     .padding(horizontal = Spacing.xl),
                 contentAlignment = Alignment.CenterEnd,
             ) {
-                Icon(Icons.Rounded.Delete, contentDescription = "Remove", tint = colors.error)
+                Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.cd_remove), tint = colors.error)
             }
         },
     ) {

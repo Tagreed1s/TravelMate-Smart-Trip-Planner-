@@ -1,7 +1,5 @@
 package com.travelmate.ui.screens.cost
 
-
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,10 +34,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.travelmate.R
 import com.travelmate.core.Formatters
+import com.travelmate.core.UiText
+import com.travelmate.core.asString
 import com.travelmate.domain.model.ExpenseCategory
 import com.travelmate.domain.model.Trip
 import com.travelmate.domain.model.TripCost
@@ -48,8 +51,10 @@ import com.travelmate.ui.components.GlassCard
 import com.travelmate.ui.components.RemoteImage
 import com.travelmate.ui.components.TMSecondaryButton
 import com.travelmate.ui.components.TMTopBar
+import com.travelmate.ui.components.dotJoin
 import com.travelmate.ui.components.icon
 import com.travelmate.ui.components.label
+import com.travelmate.ui.components.readableWidth
 import com.travelmate.ui.theme.AmbientBackground
 import com.travelmate.ui.theme.NumberStyle
 import com.travelmate.ui.theme.PreviewSurface
@@ -64,36 +69,26 @@ import com.travelmate.ui.theme.TravelMateTheme
  * and "Edit expenses" (as in the Milestone 2 design).
  */
 @Composable
-fun TripCostSummaryScreen(
+fun TripCostSummaryRoute(
     onBack: () -> Unit,
     viewModel: TripCostSummaryViewModel = viewModel(factory = TripCostSummaryViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    LaunchedEffect(state.message) {
-        state.message?.let {
+    val message = state.message?.asString()
+    LaunchedEffect(message) {
+        message?.let {
             snackbarHostState.showSnackbar(it)
             viewModel.onEvent(TripCostSummaryEvent.MessageShown)
         }
     }
 
-    TripCostSummaryContent(state = state, onEvent = viewModel::onEvent, onBack = onBack, snackbarHostState = snackbarHostState)
-
-    val trip = state.trip
-    if (state.showEditExpenses && trip != null) {
-        EditExpensesSheet(
-            expenses = trip.expenses,
-            form = state.form,
-            saving = state.saving,
-            onEvent = viewModel::onEvent,
-            onDismiss = { viewModel.onEvent(TripCostSummaryEvent.EditExpensesDismissed) },
-        )
-    }
+    TripCostSummaryScreen(state = state, onEvent = viewModel::onEvent, onBack = onBack, snackbarHostState = snackbarHostState)
 }
 
 @Composable
-fun TripCostSummaryContent(
+fun TripCostSummaryScreen(
     state: TripCostSummaryUiState,
     onEvent: (TripCostSummaryEvent) -> Unit,
     onBack: () -> Unit,
@@ -105,7 +100,7 @@ fun TripCostSummaryContent(
         Scaffold(
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets(0),
-            topBar = { TMTopBar(title = "Trip cost summary", onBack = onBack) },
+            topBar = { TMTopBar(title = stringResource(R.string.cost_title), onBack = onBack) },
             snackbarHost = { SnackbarHost(snackbarHostState) },
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
@@ -116,14 +111,14 @@ fun TripCostSummaryContent(
                     )
                     state.error != null -> EmptyState(
                         icon = Icons.Rounded.CloudOff,
-                        title = "Could not load the costs",
-                        message = state.error,
+                        title = stringResource(R.string.cost_error_title),
+                        message = state.error?.asString(),
                         modifier = Modifier.align(Alignment.Center),
                     )
                     state.notFound || trip == null || cost == null -> EmptyState(
                         icon = Icons.Rounded.SearchOff,
-                        title = "Trip not found",
-                        actionLabel = "Go back",
+                        title = stringResource(R.string.trip_not_found),
+                        actionLabel = stringResource(R.string.action_go_back),
                         onAction = onBack,
                         modifier = Modifier.align(Alignment.Center),
                     )
@@ -131,6 +126,16 @@ fun TripCostSummaryContent(
                 }
             }
         }
+    }
+
+    if (state.showEditExpenses && trip != null) {
+        EditExpensesSheet(
+            expenses = trip.expenses,
+            form = state.form,
+            saving = state.saving,
+            onEvent = onEvent,
+            onDismiss = { onEvent(TripCostSummaryEvent.EditExpensesDismissed) },
+        )
     }
 }
 
@@ -147,6 +152,7 @@ private fun CostSummaryBody(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
+            .readableWidth()
             .navigationBarsPadding()
             .padding(horizontal = Spacing.gutter, vertical = Spacing.sm),
         verticalArrangement = Arrangement.spacedBy(Spacing.lg),
@@ -155,12 +161,12 @@ private fun CostSummaryBody(
 
         GlassCard(Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                Text("Cost breakdown", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
+                Text(stringResource(R.string.cost_breakdown), style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
                 state.lines.forEach { line -> CostRow(line) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Savings, contentDescription = null, tint = if (remaining >= 0) colors.success else colors.error)
                     Text(
-                        if (remaining >= 0) "Estimated savings" else "Over budget by",
+                        stringResource(if (remaining >= 0) R.string.cost_savings else R.string.cost_over_budget),
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (remaining >= 0) colors.success else colors.error,
                         modifier = Modifier.weight(1f).padding(start = Spacing.md),
@@ -177,14 +183,21 @@ private fun CostSummaryBody(
         TotalCard(totalSar = cost.totalSar, budgetSar = trip.budgetSar, travelers = trip.travelers)
 
         TMSecondaryButton(
-            text = "Edit expenses",
+            text = stringResource(R.string.cost_edit_expenses),
             onClick = { onEvent(TripCostSummaryEvent.EditExpensesClicked) },
             icon = Icons.Rounded.Edit,
             modifier = Modifier.fillMaxWidth(),
         )
 
         state.stayNote?.let {
-            Text("Accommodation: $it", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+            Text(
+                stringResource(
+                    R.string.cost_stay_note,
+                    Formatters.money(it.pricePerNightSar),
+                    pluralStringResource(R.plurals.nights_count, it.nights, it.nights),
+                    pluralStringResource(R.plurals.rooms_count, it.rooms, it.rooms),
+                ),
+                style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
         }
     }
 }
@@ -199,7 +212,10 @@ private fun TripHeaderCard(trip: Trip) {
             Column {
                 Text(trip.name, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
                 Text(
-                    "${Formatters.dateRange(trip.startDate, trip.endDate)} · ${trip.travelers} traveler${if (trip.travelers == 1) "" else "s"}",
+                    dotJoin(
+                        Formatters.dateRange(trip.startDate, trip.endDate),
+                        pluralStringResource(R.plurals.travelers_count, trip.travelers, trip.travelers),
+                    ),
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.textSecondary,
                 )
@@ -218,12 +234,12 @@ private fun CostRow(line: CostLine) {
             Text(line.category.label, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
             if (line.addedSar > 0 && line.calculatedSar > 0) {
                 Text(
-                    "incl. ${Formatters.money(line.addedSar)} you added",
+                    stringResource(R.string.cost_added, Formatters.money(line.addedSar)),
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.textSecondary,
                 )
             } else if (line.category == ExpenseCategory.FLIGHTS && line.addedSar == 0) {
-                Text("Add flights in Edit expenses", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                Text(stringResource(R.string.cost_add_flights), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
             }
         }
         Text(Formatters.money(line.totalSar), style = MaterialTheme.typography.labelLarge, color = colors.textPrimary)
@@ -243,9 +259,13 @@ private fun TotalCard(totalSar: Int, budgetSar: Int, travelers: Int) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text("Estimated total", style = MaterialTheme.typography.titleMedium, color = colors.onPrimary)
+            Text(stringResource(R.string.cost_total), style = MaterialTheme.typography.titleMedium, color = colors.onPrimary)
             Text(
-                "for $travelers traveler${if (travelers == 1) "" else "s"} · budget ${Formatters.money(budgetSar)}",
+                stringResource(
+                    R.string.cost_total_for,
+                    pluralStringResource(R.plurals.travelers_count, travelers, travelers),
+                    Formatters.money(budgetSar),
+                ),
                 style = MaterialTheme.typography.labelMedium,
                 color = colors.onPrimary.copy(alpha = 0.85f),
             )
@@ -257,13 +277,13 @@ private fun TotalCard(totalSar: Int, budgetSar: Int, travelers: Int) {
 @ThemePreviews
 @Composable
 private fun TripCostSummaryLoadingPreview() = TravelMateTheme {
-    TripCostSummaryContent(TripCostSummaryUiState(loading = true), {}, {}, remember { SnackbarHostState() })
+    TripCostSummaryScreen(TripCostSummaryUiState(loading = true), {}, {}, remember { SnackbarHostState() })
 }
 
 @ThemePreviews
 @Composable
 private fun TripCostSummaryErrorPreview() = TravelMateTheme {
-    TripCostSummaryContent(TripCostSummaryUiState(loading = false, error = "SAMPLE error"), {}, {}, remember { SnackbarHostState() })
+    TripCostSummaryScreen(TripCostSummaryUiState(loading = false, error = UiText.Dynamic("SAMPLE error")), {}, {}, remember { SnackbarHostState() })
 }
 
 @ThemePreviews

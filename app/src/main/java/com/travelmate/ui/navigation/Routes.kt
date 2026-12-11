@@ -4,6 +4,9 @@ package com.travelmate.ui.navigation
 object NavArgs {
     const val DESTINATION_ID = "destinationId"
     const val TRIP_ID = "tripId"
+
+    /** Optional day the Map opens on (trip_map/{tripId}?day=2); 1 when missing. */
+    const val DAY = "day"
 }
 
 /**
@@ -31,8 +34,8 @@ sealed class Screen(val route: String) {
         fun createRoute(tripId: String) = "daily_itinerary/$tripId"
     }
 
-    data object TripMap : Screen("trip_map/{${NavArgs.TRIP_ID}}") {
-        fun createRoute(tripId: String) = "trip_map/$tripId"
+    data object TripMap : Screen("trip_map/{${NavArgs.TRIP_ID}}?${NavArgs.DAY}={${NavArgs.DAY}}") {
+        fun createRoute(tripId: String, day: Int = 1) = "trip_map/$tripId?${NavArgs.DAY}=$day"
     }
 
     data object TripCostSummary : Screen("trip_cost_summary/{${NavArgs.TRIP_ID}}") {

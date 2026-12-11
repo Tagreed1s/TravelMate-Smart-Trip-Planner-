@@ -30,33 +30,33 @@ class ValidateTripInputUseCaseTest {
 
     @Test
     fun missingDestination() {
-        assertEquals(mapOf(TripField.DESTINATION to "Choose a destination"), validate(valid.copy(destinationId = null), today))
+        assertEquals(setOf(TripField.DESTINATION), validate(valid.copy(destinationId = null), today))
     }
 
     @Test
     fun startDate_missingOrInThePast() {
-        val expected = mapOf(TripField.START_DATE to "Pick today or a later date")
+        val expected = setOf(TripField.START_DATE)
         assertEquals(expected, validate(valid.copy(startDate = null), today))
         assertEquals(expected, validate(valid.copy(startDate = today.minusDays(1)), today))
     }
 
     @Test
     fun days_outsideOneToFourteen() {
-        val expected = mapOf(TripField.DAYS to "1 to 14 days")
+        val expected = setOf(TripField.DAYS)
         assertEquals(expected, validate(valid.copy(days = 0), today))
         assertEquals(expected, validate(valid.copy(days = 15), today))
     }
 
     @Test
     fun travelers_outsideOneToTen() {
-        val expected = mapOf(TripField.TRAVELERS to "1 to 10 travelers")
+        val expected = setOf(TripField.TRAVELERS)
         assertEquals(expected, validate(valid.copy(travelers = 0), today))
         assertEquals(expected, validate(valid.copy(travelers = 11), today))
     }
 
     @Test
     fun budget_missingZeroOrTooHigh() {
-        val expected = mapOf(TripField.BUDGET to "Enter a budget")
+        val expected = setOf(TripField.BUDGET)
         assertEquals(expected, validate(valid.copy(budgetSar = null), today))
         assertEquals(expected, validate(valid.copy(budgetSar = 0), today))
         assertEquals(expected, validate(valid.copy(budgetSar = 1_000_001), today))
@@ -64,6 +64,6 @@ class ValidateTripInputUseCaseTest {
 
     @Test
     fun interests_empty() {
-        assertEquals(mapOf(TripField.INTERESTS to "Pick at least one"), validate(valid.copy(interests = emptySet()), today))
+        assertEquals(setOf(TripField.INTERESTS), validate(valid.copy(interests = emptySet()), today))
     }
 }
